@@ -3,11 +3,14 @@
 import { useEffect, useState } from 'react';
 import DashboardStats from '@/components/DashboardStats';
 import RecommendationTable from '@/components/RecommendationTable';
+import BudgetTracker from '@/components/BudgetTracker';
+import ResourceDistribution from '@/components/ResourceDistribution';
+import NotificationSettings from '@/components/NotificationSettings';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
 import Navbar from '../components/Navbar';
-import { RefreshCw, TrendingUp } from 'lucide-react';
+import { RefreshCw, Settings } from 'lucide-react';
 import { Toaster, toast } from 'react-hot-toast';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 const MOCK_DATA = [
   {
@@ -29,10 +32,19 @@ const MOCK_DATA = [
     action: 'Delete',
     risk: 'Low',
     estimatedMonthlySavings: 5.0
+  },
+  {
+    resourceId: '/subscriptions/abc/resourceGroups/rg-data/providers/Microsoft.Sql/servers/sql-dev',
+    resourceName: 'sql-dev-instance',
+    resourceType: 'SQL Database',
+    recommendation: 'Right-size SQL Database',
+    description: 'Database utilization is consistently low. Consider downsizing tier.',
+    action: 'Resize',
+    risk: 'High',
+    estimatedMonthlySavings: 120.0
   }
 ];
 
-// Mock trend data
 const TREND_DATA = [
   { month: 'Jan', spending: 4200, optimized: 3800 },
   { month: 'Feb', spending: 4500, optimized: 3900 },
@@ -45,6 +57,7 @@ const TREND_DATA = [
 export default function DashboardPage() {
   const [data, setData] = useState<any[]>(MOCK_DATA);
   const [loading, setLoading] = useState(true);
+  const [showSettings, setShowSettings] = useState(false);
 
   const fetchData = () => {
     setLoading(true);
@@ -70,13 +83,14 @@ export default function DashboardPage() {
   };
 
   useEffect(() => {
-    // Simulate initial loading
     setTimeout(() => {
       setLoading(false);
     }, 1500);
   }, []);
 
   const totalSavings = data.reduce((acc, item) => acc + item.estimatedMonthlySavings, 0);
+  const currentSpend = TREND_DATA[TREND_DATA.length - 1].spending;
+  
   const riskCount = {
     high: data.filter((i: any) => i.risk === 'High').length,
     medium: data.filter((i: any) => i.risk === 'Medium').length,
@@ -99,15 +113,30 @@ export default function DashboardPage() {
             </p>
           </div>
           
-          <button 
-            onClick={fetchData}
-            disabled={loading}
-            className="btn-primary inline-flex items-center gap-3"
-          >
-            <RefreshCw size={20} className={loading ? 'animate-spin' : ''} />
-            {loading ? 'Scanning...' : 'Refresh Scan'}
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setShowSettings(!showSettings)}
+              className="inline-flex items-center gap-2 px-4 py-3 bg-white border-2 border-slate-200 text-slate-700 rounded-lg hover:border-slate-300 transition-colors font-semibold"
+            >
+              <Settings size={20} />
+              Settings
+            </button>
+            <button 
+              onClick={fetchData}
+              disabled={loading}
+              className="btn-primary inline-flex items-center gap-3"
+            >
+              <RefreshCw size={20} className={loading ? 'animate-spin' : ''} />
+              {loading ? 'Scanning...' : 'Refresh Scan'}
+            </button>
+          </div>
         </div>
+
+        {showSettings && (
+          <div className="mb-12">
+            <NotificationSettings />
+          </div>
+        )}
 
         {loading ? (
           <LoadingSkeleton />
@@ -118,6 +147,9 @@ export default function DashboardPage() {
               resourceCount={data.length} 
               riskCount={riskCount} 
             />
+
+            {/* Budget Tracker */}
+            <BudgetTracker currentSpend={currentSpend} monthlyBudget={5000} />
 
             {/* Cost Trend Chart */}
             <div className="card-premium p-8 mb-12">
@@ -179,6 +211,11 @@ export default function DashboardPage() {
                   />
                 </AreaChart>
               </ResponsiveContainer>
+            </div>
+
+            {/* Resource Distribution */}
+            <div className="mb-12">
+              <ResourceDistribution data={data} />
             </div>
 
             <RecommendationTable data={data} />
