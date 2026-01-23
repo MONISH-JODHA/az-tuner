@@ -1,0 +1,192 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  name          String?
+  role          String    @default("user") // admin, user, viewer
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  ownedSubscriptions    Subscription[]       @relation("SubscriptionOwner")
+  subscriptionAccess    SubscriptionAccess[]
+  auditLogs             AuditLog[]
+  dismissedRecommendations Recommendation[]  @relation("DismissedBy")
+  grantedAccess         SubscriptionAccess[] @relation("GrantedBy")
+
+  accounts Account[]
+  sessions Session[]
+
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(uuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model Subscription {
+  id                      String   @id @default(uuid())
+  subscriptionId          String   @unique
+  subscriptionName        String?
+  tenantId                String
+  ownerId                 String
+  clientId                String?
+  clientSecretKeyvaultRef String?
+  status                  String   @default("active") // active, suspended, error, inactive
+  lastSync                DateTime?
+  errorMessage            String?  @db.Text
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  // Relations
+  owner              User                   @relation("SubscriptionOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  access             SubscriptionAccess[]
+  recommendations    Recommendation[]
+  auditLogs          AuditLog[]
+  scanHistory        ScanHistory[]
+
+  @@index([ownerId])
+  @@index([status])
+  @@map("subscriptions")
+}
+
+model SubscriptionAccess {
+  id             String   @id @default(uuid())
+  userId         String
+  subscriptionId String
+  role           String   @default("viewer") // owner, admin, viewer
+  grantedBy      String?
+  createdAt      DateTime @default(now())
+
+  // Relations
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  grantor      User?        @relation("GrantedBy", fields: [grantedBy], references: [id])
+
+  @@unique([userId, subscriptionId])
+  @@index([userId])
+  @@index([subscriptionId])
+  @@map("subscription_access")
+}
+
+model Recommendation {
+  id                       String    @id @default(uuid())
+  subscriptionId           String
+  resourceId               String
+  resourceName             String?
+  resourceType             String?
+  resourceGroup            String?
+  region                   String?
+  recommendation           String?
+  description              String?   @db.Text
+  category                 String?   // cost, performance, security, reliability
+  risk                     String?   // High, Medium, Low
+  estimatedMonthlySavings  Float?
+  estimatedAnnualSavings   Float?
+  status                   String    @default("active") // active, applied, dismissed, expired
+  appliedAt                DateTime?
+  dismissedAt              DateTime?
+  dismissedBy              String?
+  dismissalReason          String?   @db.Text
+  scanId                   String?
+  scanDate                 DateTime  @default(now())
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  // Relations
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  dismisser    User?        @relation("DismissedBy", fields: [dismissedBy], references: [id])
+
+  @@index([subscriptionId])
+  @@index([status])
+  @@index([scanDate])
+  @@map("recommendations")
+}
+
+model AuditLog {
+  id             String    @id @default(uuid())
+  userId         String?
+  subscriptionId String?
+  action         String
+  resourceType   String?
+  resourceId     String?
+  details        Json?
+  ipAddress      String?
+  userAgent      String?   @db.Text
+  success        Boolean   @default(true)
+  errorMessage   String?   @db.Text
+  createdAt      DateTime  @default(now())
+
+  // Relations
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model ScanHistory {
+  id                    String    @id @default(uuid())
+  subscriptionId        String
+  resourcesScanned      Int       @default(0)
+  recommendationsFound  Int       @default(0)
+  totalPotentialSavings Decimal?  @db.Decimal(10, 2)
+  status                String    @default("running") // running, completed, failed
+  startedAt             DateTime  @default(now())
+  completedAt           DateTime?
+  durationSeconds       Int?
+  errorMessage          String?   @db.Text
+  createdAt             DateTime  @default(now())
+
+  // Relations
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([subscriptionId])
+  @@map("scan_history")
+}

@@ -1,24 +1,37 @@
-import type { Metadata } from 'next';
-import { Bitter, Work_Sans } from 'next/font/google';
-import './globals.css';
+import type { Metadata } from "next";
+// import localFont from "next/font/local";
+import "./globals.css";
+import AuthProvider from "./components/AuthProvider";
+import { Toaster } from 'react-hot-toast';
 
-const bitter = Bitter({ subsets: ['latin'], variable: '--font-bitter' });
-const workSans = Work_Sans({ subsets: ['latin'], variable: '--font-worksans' });
+// const geistSans = localFont({
+//   src: "./fonts/GeistVF.woff",
+//   variable: "--font-geist-sans",
+//   weight: "100 900",
+// });
+// const geistMono = localFont({
+//   src: "./fonts/GeistMonoVF.woff",
+//   variable: "--font-geist-mono",
+//   weight: "100 900",
+// });
 
 export const metadata: Metadata = {
-  title: 'CloudKeeper Tuner | Azure Optimization',
-  description: 'Automated Azure Cloud Recommendation Engine',
+  title: "CloudKeeper Tuner - Azure Cloud Optimization",
+  description: "Reduce your Azure cloud costs by up to 60% with AI-powered recommendations",
 };
 
 export default function RootLayout({
   children,
-}: {
+}: Readonly<{
   children: React.ReactNode;
-}) {
+}>) {
   return (
     <html lang="en">
-      <body className={`${bitter.variable} ${workSans.variable} font-sans antialiased text-slate-800 bg-white`}>
-        {children}
+      <body className="antialiased">
+        <AuthProvider>
+          <Toaster position="top-right" />
+          {children}
+        </AuthProvider>
       </body>
     </html>
   );
