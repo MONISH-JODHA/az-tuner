@@ -6,9 +6,18 @@ import RecommendationTable from '@/components/RecommendationTable';
 import BudgetTracker from '@/components/BudgetTracker';
 import ResourceDistribution from '@/components/ResourceDistribution';
 import NotificationSettings from '@/components/NotificationSettings';
+import SetupChecklist from '@/components/SetupChecklist';
+import ROICalculator from '@/components/ROICalculator';
+import QuickWinsSpotlight from '@/components/QuickWinsSpotlight';
+import ActivityFeed from '@/components/ActivityFeed';
+import HelpCenter from '@/components/HelpCenter';
+import DemoModeToggle from '@/components/DemoModeToggle';
+import BeforeAfterComparison from '@/components/BeforeAfterComparison';
+import Achievements from '@/components/Achievements';
+import ConnectionHealthMonitor from '@/components/ConnectionHealthMonitor';
 import LoadingSkeleton from '@/components/LoadingSkeleton';
 import Navbar from '../components/Navbar';
-import { RefreshCw, Settings } from 'lucide-react';
+import { RefreshCw, Settings, LayoutGrid } from 'lucide-react';
 import { Toaster, toast } from 'react-hot-toast';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
@@ -58,6 +67,8 @@ export default function DashboardPage() {
   const [data, setData] = useState<any[]>(MOCK_DATA);
   const [loading, setLoading] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(true);
+  const [activeView, setActiveView] = useState<'overview' | 'detailed'>('overview');
 
   const fetchData = () => {
     setLoading(true);
@@ -114,6 +125,14 @@ export default function DashboardPage() {
           </div>
           
           <div className="flex items-center gap-3">
+            <DemoModeToggle />
+            <button
+              onClick={() => setActiveView(activeView === 'overview' ? 'detailed' : 'overview')}
+              className="inline-flex items-center gap-2 px-4 py-3 bg-white border-2 border-slate-200 text-slate-700 rounded-lg hover:border-slate-300 transition-colors font-semibold"
+            >
+              <LayoutGrid size={20} />
+              {activeView === 'overview' ? 'Detailed View' : 'Overview'}
+            </button>
             <button
               onClick={() => setShowSettings(!showSettings)}
               className="inline-flex items-center gap-2 px-4 py-3 bg-white border-2 border-slate-200 text-slate-700 rounded-lg hover:border-slate-300 transition-colors font-semibold"
@@ -132,6 +151,12 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        {showOnboarding && (
+          <div className="mb-12">
+            <SetupChecklist />
+          </div>
+        )}
+
         {showSettings && (
           <div className="mb-12">
             <NotificationSettings />
@@ -142,83 +167,67 @@ export default function DashboardPage() {
           <LoadingSkeleton />
         ) : (
           <>
-            <DashboardStats 
-              totalSavings={totalSavings} 
-              resourceCount={data.length} 
-              riskCount={riskCount} 
-            />
+            {activeView === 'overview' ? (
+              <>
+                <DashboardStats 
+                  totalSavings={totalSavings} 
+                  resourceCount={data.length} 
+                  riskCount={riskCount} 
+                />
 
-            {/* Budget Tracker */}
-            <BudgetTracker currentSpend={currentSpend} monthlyBudget={5000} />
-
-            {/* Cost Trend Chart */}
-            <div className="card-premium p-8 mb-12">
-              <div className="flex items-center justify-between mb-6">
-                <div>
-                  <h3 className="text-2xl font-bold text-slate-900 mb-2">Cost Trend Analysis</h3>
-                  <p className="text-slate-600">Monthly spending vs optimized projection</p>
-                </div>
-                <div className="flex items-center gap-2 text-sm">
-                  <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 bg-red-500 rounded-full"></div>
-                    <span className="text-slate-600">Actual Spending</span>
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-12">
+                  <div className="lg:col-span-2">
+                    <QuickWinsSpotlight />
                   </div>
-                  <div className="flex items-center gap-2 ml-4">
-                    <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                    <span className="text-slate-600">Optimized</span>
+                  <div>
+                    <ActivityFeed />
                   </div>
                 </div>
-              </div>
-              
-              <ResponsiveContainer width="100%" height={300}>
-                <AreaChart data={TREND_DATA}>
-                  <defs>
-                    <linearGradient id="colorSpending" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#ef4444" stopOpacity={0}/>
-                    </linearGradient>
-                    <linearGradient id="colorOptimized" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#22c55e" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#22c55e" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="month" stroke="#64748b" />
-                  <YAxis stroke="#64748b" />
-                  <Tooltip 
-                    contentStyle={{ 
-                      backgroundColor: 'white', 
-                      border: '1px solid #e2e8f0',
-                      borderRadius: '8px',
-                      boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
-                    }}
-                  />
-                  <Area 
-                    type="monotone" 
-                    dataKey="spending" 
-                    stroke="#ef4444" 
-                    strokeWidth={2}
-                    fillOpacity={1} 
-                    fill="url(#colorSpending)" 
-                  />
-                  <Area 
-                    type="monotone" 
-                    dataKey="optimized" 
-                    stroke="#22c55e" 
-                    strokeWidth={2}
-                    fillOpacity={1} 
-                    fill="url(#colorOptimized)" 
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
 
-            {/* Resource Distribution */}
-            <div className="mb-12">
-              <ResourceDistribution data={data} />
-            </div>
+                <BudgetTracker currentSpend={currentSpend} monthlyBudget={5000} />
 
-            <RecommendationTable data={data} />
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-12">
+                  <div className="lg:col-span-2">
+                    <BeforeAfterComparison />
+                  </div>
+                  <div>
+                    <ConnectionHealthMonitor />
+                  </div>
+                </div>
+
+                <RecommendationTable data={data} />
+              </>
+            ) : (
+              <>
+                <DashboardStats 
+                  totalSavings={totalSavings} 
+                  resourceCount={data.length} 
+                  riskCount={riskCount} 
+                />
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-12">
+                  <ROICalculator />
+                  <div className="space-y-6">
+                    <ActivityFeed />
+                    <ConnectionHealthMonitor />
+                  </div>
+                </div>
+
+                <div className="mb-12">
+                  <ResourceDistribution data={data} />
+                </div>
+
+                <div className="mb-12">
+                  <Achievements />
+                </div>
+
+                <div className="mb-12">
+                  <HelpCenter />
+                </div>
+
+                <RecommendationTable data={data} />
+              </>
+            )}
           </>
         )}
       </main>
