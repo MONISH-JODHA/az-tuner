@@ -4,6 +4,9 @@ import "./globals.css";
 import AuthProvider from "./components/AuthProvider";
 import { Toaster } from 'react-hot-toast';
 
+// Initialize scheduler on server startup
+import '@/lib/init-server';
+
 // const geistSans = localFont({
 //   src: "./fonts/GeistVF.woff",
 //   variable: "--font-geist-sans",

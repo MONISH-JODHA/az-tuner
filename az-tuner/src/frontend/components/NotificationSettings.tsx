@@ -21,8 +21,44 @@ export default function NotificationSettings() {
     toast.success('Settings updated');
   };
 
-  const handleTestNotification = () => {
-    toast.success('Test notification sent! Check your configured channels.');
+  const handleTestNotification = async () => {
+    try {
+      // Test email if enabled
+      if (settings.emailEnabled) {
+        const response = await fetch('/api/notifications/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'email' }),
+        });
+        const data = await response.json();
+        if (data.success) {
+          toast.success(data.message);
+        } else {
+          toast.error(data.message);
+        }
+      }
+
+      // Test Slack if enabled  
+       if (settings.slackEnabled) {
+        const response = await fetch('/api/notifications/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'slack' }),
+        });
+        const data = await response.json();
+        if (data.success) {
+          toast.success(data.message);
+        } else {
+          toast.error(data.message);
+        }
+      }
+
+      if (!settings.emailEnabled && !settings.slackEnabled) {
+        toast.error('Please enable at least one notification channel');
+      }
+    } catch (error) {
+      toast.error('Failed to send test notification');
+    }
   };
 
   return (

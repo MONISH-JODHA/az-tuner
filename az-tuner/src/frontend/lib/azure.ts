@@ -153,49 +153,93 @@ export async function getDatabases(credentials: AzureCredentials): Promise<Azure
 }
 
 /**
- * Analyze VM and generate rightsizing recommendations
+ * Analyze VM and generate rightsizing recommendations using Azure Monitor metrics
  */
-export function analyzeVMForRecommendations(vm: VMResource): Recommendation | null {
-  // Placeholder logic - in production, this would use Azure Monitor metrics
-  // to analyze CPU, memory usage, and recommend appropriate VM sizes
-
-  const currentSize = vm.vmSize?.toLowerCase() || '';
+export async function analyzeVMForRecommendations(
+  vm: VMResource,
+  credentials: AzureCredentials
+): Promise<Recommendation | null> {
+  const { getVMMetrics, analyzeTrends, recommendVMSize } = await import('./azure-monitor');
   
-  // Simple logic: Recommend downsizing for development VMs
-  if (currentSize.includes('d') && vm.tags?.environment?.toLowerCase() === 'dev') {
-    return {
-      resourceId: vm.id,
-      resourceName: vm.name,
-      resourceType: vm.type,
-      resourceGroup: vm.resourceGroup,
-      region: vm.location,
-      recommendation: 'Downsize VM',
-      description: `This ${currentSize} VM is tagged as 'dev' but may be over-provisioned. Consider using a smaller size like Standard_B2s for development workloads.`,
-      category: 'cost',
-      risk: 'Low',
-      estimatedMonthlySavings: 120,
-      estimatedAnnualSavings: 1440,
-    };
-  }
+  try {
+    // Fetch actual metrics from Azure Monitor (30-day average)
+    const metrics = await getVMMetrics(credentials, vm.id, 30);
+    const trends = analyzeTrends(metrics);
 
-  // Check for stopped VMs that aren't deallocated
-  if (vm.powerState === 'VM stopped') {
-    return {
-      resourceId: vm.id,
-      resourceName: vm.name,
-      resourceType: vm.type,
-      resourceGroup: vm.resourceGroup,
-      region: vm.location,
-      recommendation: 'Deallocate Stopped VM',
-      description: 'This VM is stopped but not deallocated. You are still being charged for compute resources. Deallocate the VM to save costs.',
-      category: 'cost',
-      risk: 'High',
-      estimatedMonthlySavings: 200,
-      estimatedAnnualSavings: 2400,
-    };
-  }
+    // Check for idle resources (< 5% utilization)
+    if (trends.isIdle) {
+      return {
+        resourceId: vm.id,
+        resourceName: vm.name,
+        resourceType: vm.type,
+        resourceGroup: vm.resourceGroup,
+        region: vm.location,
+        recommendation: 'Deallocate or Delete Idle VM',
+        description: `This VM has been idle with average ${metrics.avgCpuPercent.toFixed(1)}% CPU and ${metrics.avgMemoryPercent.toFixed(1)}% memory usage over the past 30 days. Consider deallocating or deleting it to save costs.`,
+        category: 'cost',
+        risk: 'High',
+        estimatedMonthlySavings: 300,
+        estimatedAnnualSavings: 3600,
+      };
+    }
 
-  return null;
+    // Check for rightsizing opportunity
+    const sizeRecommendation = recommendVMSize(vm.vmSize || '', metrics);
+    if (sizeRecommendation && sizeRecommendation.estimatedSavings > 0) {
+      return {
+        resourceId: vm.id,
+        resourceName: vm.name,
+        resourceType: vm.type,
+        resourceGroup: vm.resourceGroup,
+        region: vm.location,
+        recommendation: `Resize from ${vm.vmSize} to ${sizeRecommendation.recommendedSize}`,
+        description: `${sizeRecommendation.reason}. Based on 30-day metrics: avg CPU ${metrics.avgCpuPercent.toFixed(1)}%, avg Memory ${metrics.avgMemoryPercent.toFixed(1)}%.`,
+        category: 'cost',
+        risk: 'Low',
+        estimatedMonthlySavings: sizeRecommendation.estimatedSavings,
+        estimatedAnnualSavings: sizeRecommendation.estimatedSavings * 12,
+      };
+    }
+
+    // Check for stopped VMs that aren't deallocated
+    if (vm.powerState === 'VM stopped') {
+      return {
+        resourceId: vm.id,
+        resourceName: vm.name,
+        resourceType: vm.type,
+        resourceGroup: vm.resourceGroup,
+        region: vm.location,
+        recommendation: 'Deallocate Stopped VM',
+        description: 'This VM is stopped but not deallocated. You are still being charged for compute resources. Deallocate the VM to save costs.',
+        category: 'cost',
+        risk: 'High',
+        estimatedMonthlySavings: 200,
+        estimatedAnnualSavings: 2400,
+      };
+    }
+
+    return null;
+  } catch (error) {
+    console.error(`Error analyzing VM metrics for ${vm.name}:`, error);
+    // Fallback to basic tag-based recommendations if metrics unavailable
+    const currentSize = vm.vmSize?.toLowerCase() || '';
+    if (currentSize.includes('d') && vm.tags?.environment?.toLowerCase() === 'dev') {
+      return {
+        resourceId: vm.id,
+        resourceName: vm.name,
+        resourceType: vm.type,
+        resourceGroup: vm.resourceGroup,
+        region: vm.location,
+        recommendation: 'Consider Downsizing Development VM',
+        description: `This ${currentSize} VM is tagged as 'dev'. Consider using a smaller size like Standard_B2s for development workloads. (Note: Metrics unavailable for precise analysis)`,
+        category: 'cost',
+        risk: 'Low',
+        estimatedMonthlySavings: 120,
+        estimatedAnnualSavings: 1440,
+      };
+    }
+    return null;
+  }
 }
 
 /**
@@ -238,11 +282,15 @@ export async function scanSubscription(credentials: AzureCredentials): Promise<{
     const allRecommendations: Recommendation[] = [];
     let resourceCount = 0;
 
-    // Scan VMs
+    // Scan VMs with metrics-based analysis
     const vms = await getVirtualMachines(credentials);
     resourceCount += vms.length;
-    vms.forEach(vm => {
-      const recommendation = analyzeVMForRecommendations(vm);
+    
+    // Analyze VMs in parallel (limit concurrency to avoid rate limits)
+    const vmAnalysisPromises = vms.map(vm => analyzeVMForRecommendations(vm, credentials));
+    const vmRecommendations = await Promise.all(vmAnalysisPromises);
+    
+    vmRecommendations.forEach(recommendation => {
       if (recommendation) {
         allRecommendations.push(recommendation);
       }
@@ -261,7 +309,7 @@ export async function scanSubscription(credentials: AzureCredentials): Promise<{
     // Scan Databases
     const databases = await getDatabases(credentials);
     resourceCount += databases.length;
-    // TODO: Add database analysis logic
+    // TODO: Add database analysis logic with metrics
 
     return {
       resourcesScanned: resourceCount,

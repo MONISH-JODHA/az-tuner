@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import DashboardStats from '@/components/DashboardStats';
 import RecommendationTable from '@/components/RecommendationTable';
 import BudgetTracker from '@/components/BudgetTracker';
@@ -64,11 +66,20 @@ const TREND_DATA = [
 ];
 
 export default function DashboardPage() {
+  const { data: session, status } = useSession();
+  const router = useRouter();
   const [data, setData] = useState<any[]>(MOCK_DATA);
   const [loading, setLoading] = useState(true);
   const [showSettings, setShowSettings] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(true);
   const [activeView, setActiveView] = useState<'overview' | 'detailed'>('overview');
+
+  // Redirect to signin if not authenticated
+  useEffect(() => {
+    if (status === 'unauthenticated') {
+      router.push('/auth/signin');
+    }
+  }, [status, router]);
 
   const fetchData = () => {
     setLoading(true);
@@ -107,6 +118,20 @@ export default function DashboardPage() {
     medium: data.filter((i: any) => i.risk === 'Medium').length,
     low: data.filter((i: any) => i.risk === 'Low').length,
   };
+
+  // Show loading while checking auth
+  if (status === 'loading') {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
+
+  // Don't render if not authenticated (will redirect)
+  if (status === 'unauthenticated') {
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100">
