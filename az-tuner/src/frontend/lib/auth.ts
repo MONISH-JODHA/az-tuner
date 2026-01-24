@@ -1,5 +1,6 @@
 import { NextAuthOptions } from "next-auth"
 import GoogleProvider from "next-auth/providers/google"
+import { prisma } from "./prisma"
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -20,12 +21,34 @@ export const authOptions: NextAuthOptions = {
         token.accessToken = account.access_token;
         token.id = profile?.sub || token.sub;
       }
+      
+      // Fetch user role from database
+      if (token.email) {
+        try {
+          const user = await prisma.user.findUnique({
+            where: { email: token.email },
+            select: { id: true, role: true }
+          });
+          
+          if (user) {
+            token.userId = user.id;
+            token.role = user.role;
+          } else {
+            // Default to 'user' role if not found in database
+            token.role = 'user';
+          }
+        } catch (error) {
+          console.error('Error fetching user from database:', error);
+          token.role = 'user';
+        }
+      }
+      
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
-        (session.user as any).id = token.id;
-        (session.user as any).role = 'user';
+        (session.user as any).id = token.userId || token.id;
+        (session.user as any).role = token.role || 'user';
       }
       return session;
     },
