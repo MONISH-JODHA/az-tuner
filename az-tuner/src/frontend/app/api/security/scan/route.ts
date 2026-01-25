@@ -21,7 +21,9 @@ const generateFindings = () => {
     status: Math.random() > 0.3 ? 'Fail' : 'Pass',
     resourceId: `/subscriptions/sub-1/resourceGroups/rg-app/providers/Microsoft.Compute/virtualMachines/vm-${i}`,
     description: desc,
-    remediationStep: "Run the automated remediation wrapper or follow the manual guide.",
+    remediationStep: "Navigate to the Azure Portal resource blade -> Configuration -> Settings. Toggle the setting to disabled.",
+    rationale: "This configuration exposes your resource to the public internet, increasing the attack surface.",
+    impact: "High risk of data exfiltration or unauthorized access.",
     category: i < 3 ? 'Identity' : i < 6 ? 'Network' : 'Compute',
     complianceFrameworks: ['CIS', 'NIST', 'HIPAA']
   }));

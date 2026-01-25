@@ -25,16 +25,21 @@ interface FinOpsMetrics {
   resourceTypeBreakdown: { name: string; value: number; color: string; }[];
 }
 
-export default function FinOpsDashboard() {
+export default function FinOpsDashboard({ startDate, endDate }: { startDate?: Date, endDate?: Date }) {
   const [trends, setTrends] = useState<TrendData[]>([]);
   const [metrics, setMetrics] = useState<FinOpsMetrics | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/finops/metrics')
+    setLoading(true);
+    const params = new URLSearchParams();
+    if (startDate) params.append('from', startDate.toISOString());
+    if (endDate) params.append('to', endDate.toISOString());
+
+    fetch(`/api/finops/metrics?${params.toString()}`)
       .then(res => res.json())
       .then(data => {
-        setTrends(data.trends);
+        setTrends(data.trends || []);
         setMetrics(data.metrics);
         setLoading(false);
       })
@@ -43,7 +48,7 @@ export default function FinOpsDashboard() {
         toast.error('Failed to load FinOps metrics');
         setLoading(false);
       });
-  }, []);
+  }, [startDate, endDate]);
 
   if (loading) {
     return (

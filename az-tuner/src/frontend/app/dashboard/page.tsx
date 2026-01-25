@@ -238,7 +238,7 @@ export default function DashboardPage() {
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-12">
                   <div className="lg:col-span-2">
-                    <BeforeAfterComparison totalSavings={totalSavings} />
+                    <BeforeAfterComparison totalSavings={totalSavings} currentSpend={currentSpend} />
                   </div>
                   <div>
                     <ConnectionHealthMonitor />
@@ -256,7 +256,7 @@ export default function DashboardPage() {
                 />
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-12">
-                  <ROICalculator totalSavings={totalSavings} />
+                  <ROICalculator />
                   <div className="space-y-6">
                     <ActivityFeed />
                     <ConnectionHealthMonitor />

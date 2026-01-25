@@ -1,5 +1,5 @@
 import React from 'react';
-import { TrendingDown, Shield, CheckCircle, Zap, Database, Archive, DollarSign, UserCheck, Lock, FileText, Globe, Wifi } from 'lucide-react';
+import { TrendingDown, Shield, CheckCircle, Zap, Database, Archive, DollarSign, UserCheck, Lock, FileText, Globe, Wifi, Edit, Trash } from 'lucide-react';
 
 interface TemplateCardProps {
   template: {
@@ -15,9 +15,12 @@ interface TemplateCardProps {
     tags: string[];
     isApplied?: boolean;
     appliedCount?: number;
+    isOwned?: boolean;
   };
   onApply: (templateId: string) => void;
   isApplying?: boolean;
+  onEdit?: (id: string) => void;
+  onDelete?: (id: string) => void;
 }
 
 // Icon map
@@ -67,7 +70,7 @@ const impactColors: Record<string, string> = {
   Low: 'text-gray-600 bg-gray-50',
 };
 
-export default function TemplateCard({ template, onApply, isApplying }: TemplateCardProps) {
+export default function TemplateCard({ template, onApply, isApplying, onEdit, onDelete }: TemplateCardProps) {
   const IconComponent = template.icon ? iconMap[template.icon] || CheckCircle : CheckCircle;
   const categoryStyle = categoryColors[template.category] || categoryColors.cost_optimization;
 
@@ -148,22 +151,39 @@ export default function TemplateCard({ template, onApply, isApplying }: Template
         </div>
 
         {/* Action Button */}
-        <button
-          onClick={() => onApply(template.id)}
-          disabled={isApplying || template.isApplied}
-          className={`
-            w-full px-4 py-2 rounded-md font-medium transition-colors
-            ${
-              template.isApplied
-                ? 'bg-green-100 text-green-700 cursor-not-allowed'
-                : isApplying
-                ? 'bg-purple-100 text-purple-400 cursor-wait'
-                : 'bg-purple-600 text-white hover:bg-purple-700'
-            }
-          `}
-        >
-          {isApplying ? 'Applying...' : template.isApplied ? `Applied to ${template.appliedCount} subscription(s)` : 'Apply Template'}
-        </button>
+        {template.isOwned ? (
+            <div className="flex gap-2">
+                <button
+                    onClick={() => onEdit && onEdit(template.id)}
+                    className="flex-1 px-3 py-2 border border-gray-300 rounded-md hover:bg-gray-50 text-gray-700 font-medium flex items-center justify-center gap-2"
+                >
+                    <Edit size={16} /> Edit
+                </button>
+                <button
+                    onClick={() => onDelete && onDelete(template.id)}
+                    className="px-3 py-2 border border-red-200 bg-red-50 rounded-md hover:bg-red-100 text-red-600 font-medium flex items-center justify-center"
+                >
+                    <Trash size={16} />
+                </button>
+            </div>
+        ) : (
+            <button
+            onClick={() => onApply(template.id)}
+            disabled={isApplying || template.isApplied}
+            className={`
+                w-full px-4 py-2 rounded-md font-medium transition-colors
+                ${
+                template.isApplied
+                    ? 'bg-green-100 text-green-700 cursor-not-allowed'
+                    : isApplying
+                    ? 'bg-purple-100 text-purple-400 cursor-wait'
+                    : 'bg-purple-600 text-white hover:bg-purple-700'
+                }
+            `}
+            >
+            {isApplying ? 'Applying...' : template.isApplied ? `Applied to ${template.appliedCount} subscription(s)` : 'Apply Template'}
+            </button>
+        )}
       </div>
     </div>
   );

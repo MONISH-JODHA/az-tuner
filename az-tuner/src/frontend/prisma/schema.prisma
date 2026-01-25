@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -24,6 +24,8 @@ model User {
   dismissedRecommendations Recommendation[]  @relation("DismissedBy")
   grantedAccess         SubscriptionAccess[] @relation("GrantedBy")
   userTemplates         UserTemplate[]
+  memberships           OrganizationMember[]
+  createdTemplates      RecommendationTemplate[] @relation("TemplateAuthor")
 
   accounts Account[]
   sessions Session[]
@@ -80,12 +82,14 @@ model Subscription {
   clientSecretKeyvaultRef String?
   status                  String   @default("active") // active, suspended, error, inactive
   lastSync                DateTime?
-  errorMessage            String?  @db.Text
+  errorMessage            String?
   createdAt               DateTime @default(now())
   updatedAt               DateTime @updatedAt
 
   // Relations
   owner              User                   @relation("SubscriptionOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  organization       Organization?          @relation(fields: [organizationId], references: [id])
+  organizationId     String?
   access             SubscriptionAccess[]
   recommendations    Recommendation[]
   auditLogs          AuditLog[]
@@ -93,8 +97,60 @@ model Subscription {
   userTemplates      UserTemplate[]
 
   @@index([ownerId])
+  @@index([organizationId])
   @@index([status])
   @@map("subscriptions")
+}
+
+model Organization {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  logoUrl     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  members       OrganizationMember[]
+  subscriptions Subscription[]
+  invites       OrganizationInvite[]
+
+  @@map("organizations")
+}
+
+model OrganizationMember {
+  id             String   @id @default(uuid())
+  userId         String
+  organizationId String
+  role           String   @default("viewer") // owner, admin, member, viewer
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([userId])
+  @@index([organizationId])
+  @@map("organization_members")
+}
+
+model OrganizationInvite {
+  id             String   @id @default(uuid())
+  email          String
+  token          String   @unique
+  role           String   @default("viewer")
+  organizationId String
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+
+  // Relations
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([email])
+  @@index([token])
+  @@map("organization_invites")
 }
 
 model SubscriptionAccess {
@@ -125,7 +181,7 @@ model Recommendation {
   resourceGroup            String?
   region                   String?
   recommendation           String?
-  description              String?   @db.Text
+  description              String?
   category                 String?   // cost, performance, security, reliability
   risk                     String?   // High, Medium, Low
   estimatedMonthlySavings  Float?
@@ -134,7 +190,7 @@ model Recommendation {
   appliedAt                DateTime?
   dismissedAt              DateTime?
   dismissedBy              String?
-  dismissalReason          String?   @db.Text
+  dismissalReason          String?
   scanId                   String?
   scanDate                 DateTime  @default(now())
   createdAt                DateTime  @default(now())
@@ -157,11 +213,11 @@ model AuditLog {
   action         String
   resourceType   String?
   resourceId     String?
-  details        Json?
+  details        String?
   ipAddress      String?
-  userAgent      String?   @db.Text
+  userAgent      String?
   success        Boolean   @default(true)
-  errorMessage   String?   @db.Text
+  errorMessage   String?
   createdAt      DateTime  @default(now())
 
   // Relations
@@ -178,12 +234,12 @@ model ScanHistory {
   subscriptionId        String
   resourcesScanned      Int       @default(0)
   recommendationsFound  Int       @default(0)
-  totalPotentialSavings Decimal?  @db.Decimal(10, 2)
+  totalPotentialSavings Float?
   status                String    @default("running") // running, completed, failed
   startedAt             DateTime  @default(now())
   completedAt           DateTime?
   durationSeconds       Int?
-  errorMessage          String?   @db.Text
+  errorMessage          String?
   createdAt             DateTime  @default(now())
 
   // Relations
@@ -196,7 +252,7 @@ model ScanHistory {
 model RecommendationTemplate {
   id                  String   @id @default(uuid())
   name                String
-  description         String?  @db.Text
+  description         String?
   category            String   // cost_optimization, security_hardening, compliance, performance
   targetScope         String   @default("subscription") // subscription, resource_group, resource
   icon                String?  // Icon identifier for UI
@@ -206,9 +262,15 @@ model RecommendationTemplate {
   averageTimeSaved    Int?     // in hours
   estimatedImpact     String?  // High, Medium, Low
   
+  // Custom Template Fields
+  isSystem            Boolean  @default(false)
+  isPublic            Boolean  @default(false)
+  authorId            String?
+  author              User?    @relation("TemplateAuthor", fields: [authorId], references: [id])
+  
   // Template configuration
-  config              Json     // Contains the template's recommendation rules and settings
-  tags                String[] // For filtering and categorization
+  config              String     // JSON as string
+  tags                String // For filtering and categorization (comma separated string)
   
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
@@ -229,7 +291,7 @@ model UserTemplate {
   status              String   @default("active") // active, inactive
   appliedAt           DateTime @default(now())
   lastSyncedAt        DateTime?
-  customConfig        Json?    // User-specific overrides to template config
+  customConfig        String?    // User-specific overrides to template config
   
   // Metrics
   recommendationsGenerated Int   @default(0)
@@ -248,4 +310,33 @@ model UserTemplate {
   @@index([subscriptionId])
   @@index([templateId])
   @@map("user_templates")
+}
+
+model DailySpend {
+  id               String   @id @default(uuid())
+  date             DateTime
+  spend            Float
+  potentialSavings Float
+  realizedSavings  Float
+  riCoverage       Float
+  
+  categories       SpendCategory[]
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([date])
+  @@map("daily_spends")
+}
+
+model SpendCategory {
+  id           String     @id @default(uuid())
+  dailySpendId String
+  category     String
+  amount       Float
+  
+  dailySpend   DailySpend @relation(fields: [dailySpendId], references: [id], onDelete: Cascade)
+
+  @@index([dailySpendId])
+  @@map("spend_categories")
 }

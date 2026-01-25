@@ -58,6 +58,12 @@ export default function Navbar() {
               >
                 Templates
               </Link>
+              <Link
+                href="/admin/organizations"
+                className="text-sm font-semibold text-slate-600 hover:text-blue-600 transition-colors"
+              >
+                Organizations
+              </Link>
               {session.user.role === "admin" && (
                 <Link
                   href="/admin"

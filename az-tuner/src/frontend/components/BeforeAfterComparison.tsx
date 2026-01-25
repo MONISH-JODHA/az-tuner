@@ -2,20 +2,26 @@ import React from 'react';
 import { ArrowRight, TrendingDown } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
-export default function BeforeAfterComparison() {
-  const data = [
-    { month: 'Jan', before: 4200, after: 2900 },
-    { month: 'Feb', before: 4500, after: 3100 },
-    { month: 'Mar', before: 4800, after: 3200 },
-    { month: 'Apr', before: 5000, after: 3300 },
-    { month: 'May', before: 5200, after: 3400 },
-    { month: 'Jun', before: 5100, after: 3350 },
-  ];
+export default function BeforeAfterComparison({ totalSavings = 0, currentSpend = 5000 }: { totalSavings?: number; currentSpend?: number }) {
+  // Generate projection for 6 months
+  const monthlySavings = totalSavings;
+  const projectedAfter = Math.max(0, currentSpend - monthlySavings);
+  
+  const data = Array.from({ length: 6 }).map((_, i) => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + i);
+    const month = d.toLocaleString('default', { month: 'short' });
+    return {
+        month,
+        before: currentSpend,
+        after: projectedAfter
+    };
+  });
 
-  const totalBeforeAvg = data.reduce((sum, d) => sum + d.before, 0) / data.length;
-  const totalAfterAvg = data.reduce((sum, d) => sum + d.after, 0) / data.length;
-  const savingsPercent = ((totalBeforeAvg - totalAfterAvg) / totalBeforeAvg) * 100;
-  const monthlySavings = totalBeforeAvg - totalAfterAvg;
+  const totalBeforeAvg = currentSpend;
+  const totalAfterAvg = projectedAfter;
+  const savingsPercent = totalBeforeAvg > 0 ? ((totalBeforeAvg - totalAfterAvg) / totalBeforeAvg) * 100 : 0;
+// const monthlySavings is already defined above
 
   return (
     <div className="card-premium p-8">

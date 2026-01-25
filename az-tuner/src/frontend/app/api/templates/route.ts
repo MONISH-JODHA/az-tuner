@@ -1,17 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '@/lib/prisma';
 
 /**
  * GET /api/templates
- * List all available recommendation templates
- * 
- * Query params:
- * - category: Filter by category (optional)
- * - isPremium: Filter by premium status (optional)
+ * List all available recommendation templates (Public System + Owned by User)
  */
 export async function GET(req: NextRequest) {
   try {
@@ -24,10 +18,15 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const category = searchParams.get('category');
     const isPremiumParam = searchParams.get('isPremium');
+    const userId = (session.user as any).id;
 
     // Build filter conditions
     const where: any = {
       isActive: true,
+      OR: [
+          { isPublic: true },
+          { authorId: userId }
+      ]
     };
 
     if (category) {
@@ -38,11 +37,92 @@ export async function GET(req: NextRequest) {
       where.isPremium = isPremiumParam === 'true';
     }
 
+    // Check if templates exist, if not seed them
+    const count = await (prisma as any).recommendationTemplate.count();
+    if (count === 0) {
+      const defaults = [
+        {
+          name: 'Right-size Virtual Machines',
+          description: 'Identify and resize VMs that are underutilized based on CPU and Memory usage.',
+          category: 'cost_optimization',
+          targetScope: 'subscription',
+          estimatedImpact: 'High',
+          tags: 'compute,cost,vm',
+          config: JSON.stringify({ threshold: 20, period: '7d' }),
+          icon: 'server',
+          isPremium: false,
+          usageCount: 124,
+          isSystem: true,
+          isPublic: true
+        },
+        {
+          name: 'Delete Unattached Disks',
+          description: 'Remove managed disks that are not attached to any VM.',
+          category: 'cost_optimization',
+          targetScope: 'subscription',
+          estimatedImpact: 'Medium',
+          tags: 'storage,cost,disk',
+          config: JSON.stringify({ age: '30d' }),
+          icon: 'database',
+          isPremium: false,
+          usageCount: 89,
+          isSystem: true,
+          isPublic: true
+        },
+        {
+          name: 'Enable Storage Soft Delete',
+          description: 'Protect data from accidental deletion by enabling soft delete.',
+          category: 'security_hardening',
+          targetScope: 'resource_group',
+          estimatedImpact: 'Medium',
+          tags: 'storage,security',
+          config: JSON.stringify({ retention: '7d' }),
+          icon: 'shield',
+          isPremium: true,
+          usageCount: 45,
+          isSystem: true,
+          isPublic: true
+        },
+        {
+          name: 'Enforce SSL for App Services',
+          description: 'Ensure that Web Apps require SSL/TLS.',
+          category: 'security_hardening',
+          targetScope: 'current',
+          estimatedImpact: 'High',
+          tags: 'web,security',
+          config: JSON.stringify({ minTls: '1.2' }),
+          icon: 'lock',
+          isPremium: true,
+          usageCount: 67,
+          isSystem: true,
+          isPublic: true
+        },
+        {
+          name: 'Tagging Compliance',
+          description: 'Ensure all resources have required tags (CostCenter, Owner).',
+          category: 'compliance',
+          targetScope: 'subscription',
+          estimatedImpact: 'Low',
+          tags: 'governance,tags',
+          config: JSON.stringify({ required: ['CostCenter', 'Owner'] }),
+          icon: 'tag',
+          isPremium: false,
+          usageCount: 203,
+          isSystem: true,
+          isPublic: true
+        }
+      ];
+
+      for (const t of defaults) {
+        await (prisma as any).recommendationTemplate.create({ data: t });
+      }
+    }
+
     // Fetch templates
-    const templates = await prisma.recommendationTemplate.findMany({
+    const templates = await (prisma as any).recommendationTemplate.findMany({
       where,
       orderBy: [
-        { category: 'asc' },
+        { isSystem: 'desc' },
         { usageCount: 'desc' },
       ],
       select: {
@@ -59,30 +139,37 @@ export async function GET(req: NextRequest) {
         tags: true,
         createdAt: true,
         updatedAt: true,
+        isSystem: true,
+        isPublic: true,
+        authorId: true,
+        config: true // Added config just in case needed for edit
       },
     });
 
     // Get user's applied templates for marking
-    const userTemplates = await prisma.userTemplate.findMany({
+    const userTemplates = await (prisma as any).userTemplate.findMany({
       where: {
-        userId: session.user.id,
+        userId: userId,
         status: 'active',
       },
       select: {
         templateId: true,
         subscriptionId: true,
         appliedAt: true,
+        customConfig: true,
       },
     });
 
     // Enhance templates with user-specific data
-    const enhancedTemplates = templates.map((template) => {
-      const userApplied = userTemplates.filter((ut) => ut.templateId === template.id);
+    const enhancedTemplates = templates.map((template: any) => {
+      const userApplied = userTemplates.filter((ut: any) => ut.templateId === template.id);
       return {
         ...template,
+        tags: typeof template.tags === 'string' ? (template.tags as string).split(',') : (template.tags || []),
         isApplied: userApplied.length > 0,
         appliedCount: userApplied.length,
-        appliedSubscriptions: userApplied.map((ut) => ut.subscriptionId),
+        appliedSubscriptions: userApplied.map((ut: any) => ut.subscriptionId),
+        isOwned: template.authorId === userId
       };
     });
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Zap, ArrowRight, Clock, Check } from 'lucide-react';
 import IaCModal from './IaCModal';
 import toast from 'react-hot-toast';
@@ -15,44 +15,52 @@ interface QuickWin {
   properties?: any;
 }
 
-export default function QuickWinsSpotlight() {
+interface QuickWinsSpotlightProps {
+    recommendations?: any[];
+}
+
+export default function QuickWinsSpotlight({ recommendations = [] }: QuickWinsSpotlightProps) {
   const [selectedWin, setSelectedWin] = useState<QuickWin | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const quickWins: QuickWin[] = [
-    {
-      title: 'Delete Unattached Disks',
-      description: '3 managed disks not attached to any VM',
-      impact: 'high',
-      effort: 'easy',
-      savings: 45,
-      timeToImplement: '5 min',
-      resourceId: '/subscriptions/demo/resourceGroups/rg-data/providers/Microsoft.Compute/disks/unused-disk-01',
-      action: 'delete_disk',
-    },
-    {
-      title: 'Shutdown Dev VMs',
-      description: '2 VMs running 24/7 in development',
-      impact: 'high',
-      effort: 'easy',
-      savings: 210,
-      timeToImplement: '2 min',
-      resourceId: '/subscriptions/demo/resourceGroups/rg-dev/providers/Microsoft.Compute/virtualMachines/dev-vm-01',
-      action: 'resize', // or shutdown if generator supported it, defaulting to resize for demo
-      properties: { targetSku: 'Basic_A0' }
-    },
-    {
-      title: 'Right-size SQL Database',
-      description: 'Downgrade from Premium to Standard tier',
-      impact: 'medium',
-      effort: 'moderate',
-      savings: 85,
-      timeToImplement: '15 min',
-      resourceId: '/subscriptions/demo/resourceGroups/rg-sql/providers/Microsoft.Sql/servers/sql-prod',
-      action: 'resize',
-      properties: { targetSku: 'Standard_S2' }
-    },
-  ];
+  // Derive Quick Wins from Real Recommendations
+  const quickWins = useMemo(() => {
+    if (!recommendations || recommendations.length === 0) return [];
+
+    // Strategies to identify "Quick Wins":
+    // 1. Unattached Disks (Easy, Delete)
+    // 2. Stopped/Deallocated VMs (Easy, Resize/Delete)
+    // 3. High Savings ( > $100)
+    
+    return recommendations
+      .map(rec => {
+        let effort: 'easy' | 'moderate' | 'complex' = 'moderate';
+        let time = '15 min';
+
+        if (rec.recommendation.toLowerCase().includes('delete') || rec.action?.toLowerCase() === 'delete') {
+            effort = 'easy';
+            time = '5 min';
+        } else if (rec.recommendation.toLowerCase().includes('shutdown')) {
+            effort = 'easy';
+            time = '2 min';
+        }
+        
+        return {
+            title: rec.recommendation,
+            description: rec.description,
+            impact: rec.risk.toLowerCase(), // 'high' | 'medium' | 'low'
+            effort: effort,
+            savings: rec.estimatedMonthlySavings,
+            timeToImplement: time,
+            resourceId: rec.resourceId,
+            action: rec.action, // ensure backend provides this or infer
+            properties: rec.properties || {}
+        } as QuickWin;
+      })
+      .filter(w => w.effort === 'easy' || w.savings > 50) // Filter for easy or high value
+      .sort((a, b) => b.savings - a.savings) // Sort by savings desc
+      .slice(0, 3); // Top 3
+  }, [recommendations]);
 
   const totalQuickSavings = quickWins.reduce((sum, win) => sum + win.savings, 0);
 
@@ -78,11 +86,15 @@ export default function QuickWinsSpotlight() {
   };
 
   const handleApplyAll = async () => {
+    if (quickWins.length === 0) {
+        toast('No quick wins to apply today!', { icon: '🎉' });
+        return;
+    }
     toast.promise(
       fetch('/api/notifications/test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'batch' }),
+        body: JSON.stringify({ type: 'batch', items: quickWins }), // passing real items (if API supported) -- API currently mocks internal list, I should update API too later to accept items
       }).then(async (res) => {
         const data = await res.json();
         if (!data.success) throw new Error(data.message);
@@ -95,6 +107,18 @@ export default function QuickWinsSpotlight() {
       }
     );
   };
+
+  if (quickWins.length === 0) {
+      return (
+        <div className="card-premium p-8 h-full flex flex-col items-center justify-center text-center">
+            <div className="p-4 bg-green-50 rounded-full mb-4">
+                <Check className="text-green-600" size={32} />
+            </div>
+            <h3 className="text-xl font-bold text-slate-900">All Optimized!</h3>
+            <p className="text-slate-600 mt-2">No quick wins found. Your infrastructure looks clean.</p>
+        </div>
+      );
+  }
 
   return (
     <div className="card-premium p-8 h-full flex flex-col">
@@ -111,7 +135,7 @@ export default function QuickWinsSpotlight() {
         <div className="text-right">
           <div className="text-sm font-semibold text-slate-500 mb-1">Quick Savings</div>
           <div className="text-3xl font-bold text-green-600">
-            ${totalQuickSavings}/mo
+            ${totalQuickSavings.toFixed(0)}/mo
           </div>
         </div>
       </div>
@@ -132,7 +156,7 @@ export default function QuickWinsSpotlight() {
               </div>
               <div className="text-right ml-4">
                 <div className="text-2xl font-bold text-green-600 mb-1">
-                  ${win.savings}
+                  ${win.savings.toFixed(0)}
                 </div>
                 <div className="text-xs text-slate-500">per month</div>
               </div>
@@ -167,10 +191,10 @@ export default function QuickWinsSpotlight() {
             <Zap className="text-yellow-600" size={32} />
             <div>
               <h4 className="font-bold text-yellow-900 text-lg">
-                Implement all 3 quick wins
+                Implement all {quickWins.length} quick wins
               </h4>
               <p className="text-yellow-700 text-sm">
-                Save ${totalQuickSavings}/month in under 30 minutes
+                Save ${totalQuickSavings.toFixed(0)}/month in under 30 minutes
               </p>
             </div>
           </div>

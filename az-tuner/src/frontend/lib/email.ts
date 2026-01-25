@@ -15,8 +15,8 @@ const createTransporter = () => {
     port: parseInt(process.env.SMTP_PORT || '587'),
     secure: process.env.SMTP_SECURE === 'true',
     auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASSWORD,
+      user: process.env.SMTP_USER || process.env.EMAIL_USER,
+      pass: process.env.SMTP_PASSWORD || process.env.EMAIL_PASS,
     },
   });
 };
@@ -25,7 +25,10 @@ const createTransporter = () => {
  * Send an email notification
  */
 export async function sendEmail({ to, subject, html }: EmailOptions): Promise<boolean> {
-  if (!process.env.SMTP_USER || !process.env.SMTP_PASSWORD) {
+  const user = process.env.SMTP_USER || process.env.EMAIL_USER;
+  const pass = process.env.SMTP_PASSWORD || process.env.EMAIL_PASS;
+
+  if (!user || !pass) {
     console.warn('Email configuration missing. Skipping email send.');
     return false;
   }
@@ -34,7 +37,7 @@ export async function sendEmail({ to, subject, html }: EmailOptions): Promise<bo
     const transporter = createTransporter();
 
     await transporter.sendMail({
-      from: `"CloudKeeper Tuner" <${process.env.SMTP_USER}>`,
+      from: `"CloudKeeper Tuner" <${user}>`,
       to,
       subject,
       html,
@@ -121,10 +124,12 @@ export async function sendScanCompletionEmail(
   });
 }
 
-/**
- * Send test notification email
- */
-export async function sendTestEmail(userEmail: string): Promise<boolean> {
+export async function sendInvitationEmail(
+  userEmail: string,
+  orgName: string,
+  inviterName: string,
+  inviteLink: string
+): Promise<boolean> {
   const html = `
     <!DOCTYPE html>
     <html>
@@ -132,26 +137,24 @@ export async function sendTestEmail(userEmail: string): Promise<boolean> {
       <style>
         body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
         .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-        .header { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
+        .header { background: #3b82f6; color: white; padding: 30px; text-align: center; border-radius: 10px 10px 0 0; }
         .content { background: #f9fafb; padding: 30px; border-radius: 0 0 10px 10px; }
+        .button { display: inline-block; background: #3b82f6; color: white; padding: 12px 30px; text-decoration: none; border-radius: 6px; margin-top: 20px; }
       </style>
     </head>
     <body>
       <div class="container">
         <div class="header">
-          <h1>✅ Test Notification</h1>
+          <h1>Join ${orgName} on CloudKeeper</h1>
         </div>
         <div class="content">
           <p>Hi there,</p>
-          <p>This is a test email from CloudKeeper Tuner. Your email notifications are configured correctly!</p>
-          <p>You'll receive notifications when:</p>
-          <ul>
-            <li>Azure scans complete</li>
-            <li>New recommendations are found</li>
-            <li>High-risk issues are detected</li>
-          </ul>
-          <p style="margin-top: 30px; color: #6b7280; font-size: 12px;">
-            CloudKeeper Tuner - Azure Cloud Optimization
+          <p><strong>${inviterName}</strong> has invited you to join the <strong>${orgName}</strong> organization.</p>
+          
+          <a href="${inviteLink}" class="button">Accept Invitation</a>
+          
+          <p style="margin-top:20px; font-size:12px; color:#666;">
+            Or paste this link: ${inviteLink}
           </p>
         </div>
       </div>
@@ -161,7 +164,7 @@ export async function sendTestEmail(userEmail: string): Promise<boolean> {
 
   return sendEmail({
     to: userEmail,
-    subject: '✅ Test Notification - CloudKeeper Tuner',
+    subject: `Invitation to join ${orgName}`,
     html,
   });
 }

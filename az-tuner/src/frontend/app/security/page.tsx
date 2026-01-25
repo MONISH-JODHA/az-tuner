@@ -15,6 +15,9 @@ interface Finding {
   description: string;
   category: string;
   complianceFrameworks: string[];
+  rationale?: string;
+  impact?: string;
+  remediationStep?: string;
 }
 
 interface SecurityMetrics {
@@ -31,6 +34,9 @@ export default function SecurityPage() {
   const [loading, setLoading] = useState(true);
   const [scanning, setScanning] = useState(false);
   const [selectedSeverity, setSelectedSeverity] = useState<string>('All');
+  
+  // Modal State
+  const [selectedFinding, setSelectedFinding] = useState<Finding | null>(null);
 
   useEffect(() => {
     if (status === 'authenticated') {
@@ -219,7 +225,10 @@ export default function SecurityPage() {
                       {finding.category}
                     </td>
                     <td className="py-4 px-6 text-right">
-                      <button className="text-blue-600 hover:text-blue-800 font-medium text-sm hover:underline">
+                      <button 
+                        onClick={() => setSelectedFinding(finding)}
+                        className="text-blue-600 hover:text-blue-800 font-medium text-sm hover:underline"
+                      >
                         Details
                       </button>
                     </td>
@@ -234,6 +243,78 @@ export default function SecurityPage() {
           )}
         </div>
       </main>
+
+      {/* Details Modal */}
+      {selectedFinding && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full flex flex-col max-h-[90vh]">
+                <div className="p-6 border-b border-slate-100 flex justify-between items-center">
+                    <h2 className="text-xl font-bold flex items-center gap-3">
+                         <span className={`inline-flex items-center justify-center w-8 h-8 rounded-full ${
+                             selectedFinding.status === 'Pass' ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'
+                         }`}>
+                             <Shield size={16} />
+                         </span>
+                         Finding Details
+                    </h2>
+                    <button onClick={() => setSelectedFinding(null)} className="text-slate-400 hover:text-slate-600">
+                        Close
+                    </button>
+                </div>
+                <div className="p-6 overflow-y-auto">
+                    <div className="space-y-6">
+                        <div>
+                            <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-1">Finding</h3>
+                            <p className="text-slate-900 font-medium text-lg">{selectedFinding.description}</p>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-lg">
+                             <div>
+                                <h3 className="text-xs font-semibold text-slate-500">SEVERITY</h3>
+                                <p className={`font-bold mt-1 ${
+                                    selectedFinding.severity === 'Critical' ? 'text-red-600' :
+                                    selectedFinding.severity === 'High' ? 'text-orange-600' : 'text-slate-900'
+                                }`}>{selectedFinding.severity}</p>
+                             </div>
+                             <div>
+                                <h3 className="text-xs font-semibold text-slate-500">CATEGORY</h3>
+                                <p className="font-bold mt-1 text-slate-900">{selectedFinding.category}</p>
+                             </div>
+                        </div>
+
+                        <div>
+                            <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-2">Rationale</h3>
+                            <p className="text-slate-700 leading-relaxed bg-blue-50 p-4 rounded-lg border border-blue-100">
+                                {selectedFinding.rationale || "No rationale provided."}
+                            </p>
+                        </div>
+                        
+                        <div>
+                            <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-2">Impact</h3>
+                            <p className="text-slate-700 leading-relaxed">
+                                {selectedFinding.impact || "Impact assessment unavailable."}
+                            </p>
+                        </div>
+
+                        <div>
+                            <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-2">Remediation Step</h3>
+                            <div className="bg-slate-900 text-slate-300 p-4 rounded-lg font-mono text-sm overflow-x-auto">
+                                {selectedFinding.remediationStep || "No remediation steps available."}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div className="p-6 border-t border-slate-100 flex justify-end">
+                    <button 
+                        onClick={() => setSelectedFinding(null)}
+                        className="px-6 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg"
+                    >
+                        Close
+                    </button>
+                </div>
+            </div>
+        </div>
+      )}
     </div>
   );
 }

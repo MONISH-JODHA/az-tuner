@@ -1,64 +1,36 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Activity, RefreshCw, TrendingDown, TrendingUp, AlertTriangle, CheckCircle, Users } from 'lucide-react';
+import Link from 'next/link';
+import { timeAgo } from '../lib/utils'; // Assuming util exists or I implement simple one
 
 interface ActivityItem {
   id: string;
-  type: 'scan' | 'optimization' | 'alert' | 'team';
+  type: 'scan' | 'optimization' | 'alert' | 'team' | 'system';
   title: string;
   description: string;
   timestamp: string;
-  icon: 'refresh' | 'down' | 'up' | 'alert' | 'check' | 'users';
+  icon: string;
   color: string;
 }
 
 export default function ActivityFeed() {
-  const activities: ActivityItem[] = [
-    {
-      id: '1',
-      type: 'scan',
-      title: 'Resource Scan Completed',
-      description: 'Found 12 new recommendations',
-      timestamp: '2 minutes ago',
-      icon: 'refresh',
-      color: 'blue',
-    },
-    {
-      id: '2',
-      type: 'optimization',
-      title: 'Cost Reduced',
-      description: 'Deleted unattached disk saved $15/mo',
-      timestamp: '1 hour ago',
-      icon: 'down',
-      color: 'green',
-    },
-    {
-      id: '3',
-      type: 'alert',
-      title: 'Budget Alert',
-      description: 'You\'ve reached 85% of monthly budget',
-      timestamp: '3 hours ago',
-      icon: 'alert',
-      color: 'amber',
-    },
-    {
-      id: '4',
-      type: 'team',
-      title: 'Team Member Added',
-      description: 'Sarah joined your workspace',
-      timestamp: '5 hours ago',
-      icon: 'users',
-      color: 'purple',
-    },
-    {
-      id: '5',
-      type: 'optimization',
-      title: 'VM Rightsized',
-      description: 'vm-prod-01 downsized, saving $120/mo',
-      timestamp: '1 day ago',
-      icon: 'check',
-      color: 'green',
-    },
-  ];
+  const [activities, setActivities] = useState<ActivityItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch('/api/activity')
+      .then(res => res.json())
+      .then(data => {
+        if (Array.isArray(data)) {
+            setActivities(data);
+        }
+        setLoading(false);
+      })
+      .catch(err => {
+        console.error('Failed to fetch activity:', err);
+        setLoading(false);
+      });
+  }, []);
 
   const getIcon = (iconName: string, color: string) => {
     const iconClassName = `text-${color}-600`;
@@ -75,6 +47,22 @@ export default function ActivityFeed() {
     }
   };
 
+  if (loading) {
+      return (
+        <div className="card-premium p-6">
+            <div className="flex items-center gap-2 mb-6">
+                <Activity className="text-blue-600" size={24} />
+                <h3 className="text-xl font-bold text-slate-900">Recent Activity</h3>
+            </div>
+            <div className="animate-pulse space-y-4">
+                {[1, 2, 3].map(i => (
+                    <div key={i} className="h-16 bg-slate-100 rounded-lg"></div>
+                ))}
+            </div>
+        </div>
+      );
+  }
+
   return (
     <div className="card-premium p-6">
       <div className="flex items-center gap-2 mb-6">
@@ -82,7 +70,7 @@ export default function ActivityFeed() {
         <h3 className="text-xl font-bold text-slate-900">Recent Activity</h3>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-4 max-h-[400px] overflow-y-auto pr-1">
         {activities.map((activity) => (
           <div
             key={activity.id}
@@ -97,11 +85,14 @@ export default function ActivityFeed() {
               </h4>
               <p className="text-sm text-slate-600">{activity.description}</p>
             </div>
-            <div className="text-xs text-slate-500 flex-shrink-0">
-              {activity.timestamp}
+            <div className="text-xs text-slate-500 flex-shrink-0 whitespace-nowrap">
+              {new Date(activity.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </div>
           </div>
         ))}
+        {activities.length === 0 && (
+            <p className="text-center text-slate-500 py-4">No recent activity.</p>
+        )}
       </div>
 
       <button 

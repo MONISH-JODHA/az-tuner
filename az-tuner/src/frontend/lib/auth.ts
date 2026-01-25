@@ -35,6 +35,44 @@ export const authOptions: NextAuthOptions = {
           });
           console.log(`Created new user: ${user.email}`);
         }
+
+        // Process Pending Invites
+        const pendingInvites = await prisma.organizationInvite.findMany({
+            where: { email: user.email }
+        });
+
+        if (pendingInvites.length > 0) {
+            console.log(`Found ${pendingInvites.length} pending invites for ${user.email}`);
+            
+            for (const invite of pendingInvites) {
+                const targetUserId = existingUser?.id || (await prisma.user.findUnique({ where: { email: user.email } }))!.id;
+                
+                // Check if already member
+                const existingMember = await prisma.organizationMember.findUnique({
+                    where: {
+                        userId_organizationId: {
+                            userId: targetUserId,
+                            organizationId: invite.organizationId
+                        }
+                    }
+                });
+
+                if (!existingMember) {
+                     await prisma.organizationMember.create({
+                        data: {
+                            userId: targetUserId,
+                            organizationId: invite.organizationId,
+                            role: invite.role
+                        }
+                     });
+                     console.log(`Auto-joined org ${invite.organizationId}`);
+                }
+                
+                // Cleanup invite
+                await prisma.organizationInvite.delete({ where: { id: invite.id } });
+            }
+        }
+
         return true;
       } catch (error) {
         console.error('Error in signIn callback:', error);

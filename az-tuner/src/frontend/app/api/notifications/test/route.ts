@@ -7,7 +7,7 @@ export async function POST(request: Request) {
   try {
     const session = await getServerSession(); // Optional check for auth
 
-    const { type } = await request.json();
+    const { type, items } = await request.json();
 
     if (!process.env.EMAIL_USER || !process.env.EMAIL_PASS) {
       return NextResponse.json(
@@ -34,8 +34,8 @@ export async function POST(request: Request) {
       subject = 'Batch Remediation Plan Created';
       text = 'Your batch remediation plan (Terraform) has been generated and is attached. Please review before applying.';
       
-      // Simulating the Quick Wins batch
-      const mockWins = [
+      // Use items from request or fallback to simulation
+      const winsToProcess = items && Array.isArray(items) && items.length > 0 ? items : [
         {
           resourceId: '/subscriptions/demo/resourceGroups/rg-data/providers/Microsoft.Compute/disks/unused-disk-01',
           action: 'delete_disk',
@@ -53,9 +53,9 @@ export async function POST(request: Request) {
         },
       ];
 
-      const fullCode = mockWins.map(win => `
-# Resource: ${win.resourceId.split('/').pop()}
-# Action: ${win.action}
+      const fullCode = winsToProcess.map((win: any) => `
+# Resource: ${win.resourceId ? win.resourceId.split('/').pop() : 'resource'}
+# Action: ${win.action || 'unknown'}
 ${generateTerraform(win as any)}
 `).join('\n\n');
 
