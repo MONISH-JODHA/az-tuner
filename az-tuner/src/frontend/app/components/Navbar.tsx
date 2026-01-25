@@ -40,6 +40,12 @@ export default function Navbar() {
               >
                 Subscriptions
               </Link>
+              <Link
+                href="/templates"
+                className="text-sm font-semibold text-slate-600 hover:text-blue-600 transition-colors"
+              >
+                Templates
+              </Link>
               {session.user.role === "admin" && (
                 <Link
                   href="/admin"

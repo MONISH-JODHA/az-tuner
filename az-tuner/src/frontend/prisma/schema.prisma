@@ -23,6 +23,7 @@ model User {
   auditLogs             AuditLog[]
   dismissedRecommendations Recommendation[]  @relation("DismissedBy")
   grantedAccess         SubscriptionAccess[] @relation("GrantedBy")
+  userTemplates         UserTemplate[]
 
   accounts Account[]
   sessions Session[]
@@ -89,6 +90,7 @@ model Subscription {
   recommendations    Recommendation[]
   auditLogs          AuditLog[]
   scanHistory        ScanHistory[]
+  userTemplates      UserTemplate[]
 
   @@index([ownerId])
   @@index([status])
@@ -189,4 +191,61 @@ model ScanHistory {
 
   @@index([subscriptionId])
   @@map("scan_history")
+}
+
+model RecommendationTemplate {
+  id                  String   @id @default(uuid())
+  name                String
+  description         String?  @db.Text
+  category            String   // cost_optimization, security_hardening, compliance, performance
+  targetScope         String   @default("subscription") // subscription, resource_group, resource
+  icon                String?  // Icon identifier for UI
+  isPremium           Boolean  @default(false)
+  isActive            Boolean  @default(true)
+  usageCount          Int      @default(0)
+  averageTimeSaved    Int?     // in hours
+  estimatedImpact     String?  // High, Medium, Low
+  
+  // Template configuration
+  config              Json     // Contains the template's recommendation rules and settings
+  tags                String[] // For filtering and categorization
+  
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  // Relations
+  userTemplates UserTemplate[]
+
+  @@index([category])
+  @@index([isActive])
+  @@map("recommendation_templates")
+}
+
+model UserTemplate {
+  id                  String   @id @default(uuid())
+  userId              String
+  subscriptionId      String
+  templateId          String
+  status              String   @default("active") // active, inactive
+  appliedAt           DateTime @default(now())
+  lastSyncedAt        DateTime?
+  customConfig        Json?    // User-specific overrides to template config
+  
+  // Metrics
+  recommendationsGenerated Int   @default(0)
+  savingsRealized          Float @default(0)
+  
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  // Relations
+  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription Subscription           @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  template     RecommendationTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, subscriptionId, templateId])
+  @@index([userId])
+  @@index([subscriptionId])
+  @@index([templateId])
+  @@map("user_templates")
 }
