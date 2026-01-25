@@ -90,3 +90,103 @@ export async function PATCH(request: Request) {
     );
   }
 }
+
+// POST /api/admin/users - Create new user
+export async function POST(request: Request) {
+  const adminCheck = await requireAdmin();
+  if (adminCheck) return adminCheck;
+
+  try {
+    const body = await request.json();
+    const { name, email, role } = body;
+
+    if (!email) {
+      return NextResponse.json(
+        { error: 'Email is required' },
+        { status: 400 }
+      );
+    }
+
+    const existingUser = await prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (existingUser) {
+      return NextResponse.json(
+        { error: 'User with this email already exists' },
+        { status: 409 }
+      );
+    }
+
+    const newUser = await prisma.user.create({
+      data: {
+        name,
+        email,
+        role: role || 'user',
+        emailVerified: false,
+      },
+    });
+
+    // Log the creation
+    await prisma.auditLog.create({
+      data: {
+        action: 'user_created',
+        resourceType: 'user',
+        resourceId: newUser.id,
+        details: `User created manually by admin`,
+      },
+    });
+
+    return NextResponse.json({ user: newUser });
+  } catch (error) {
+    console.error('Error creating user:', error);
+    return NextResponse.json(
+      { error: 'Failed to create user' },
+      { status: 500 }
+    );
+  }
+}
+
+// DELETE /api/admin/users - Delete user
+export async function DELETE(request: Request) {
+  const adminCheck = await requireAdmin();
+  if (adminCheck) return adminCheck;
+
+  try {
+    const { searchParams } = new URL(request.url);
+    const userId = searchParams.get('id');
+
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'User ID is required' },
+        { status: 400 }
+      );
+    }
+
+    // Prevent deleting self (optional but good practice, though typically handled by UI or simple check)
+    // We can't easily check session user ID here without passing it or decoding session again, 
+    // but requireAdmin checks the calling user. Ideally prevent deleting oneself.
+
+    await prisma.user.delete({
+      where: { id: userId },
+    });
+
+    // Log the deletion
+    await prisma.auditLog.create({
+      data: {
+        action: 'user_deleted',
+        resourceType: 'user',
+        resourceId: userId,
+        details: `User deleted manually by admin`,
+      },
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting user:', error);
+    return NextResponse.json(
+      { error: 'Failed to delete user' },
+      { status: 500 }
+    );
+  }
+}

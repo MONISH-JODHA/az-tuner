@@ -81,6 +81,31 @@ export default function DashboardPage() {
     }
   }, [status, router]);
 
+  // Check for onboarding (new users)
+  useEffect(() => {
+    if (status === 'authenticated') {
+      const checkOnboarding = async () => {
+        // Admins might not need subscriptions to operate (e.g. managing users)
+        if (session?.user?.role === 'admin') return;
+
+        try {
+          const res = await fetch('/api/subscriptions');
+          if (res.ok) {
+            const data = await res.json();
+            // If user has no subscriptions (owned or accessible), redirect to onboarding
+            // UNLESS they explicitly skipped it
+            if ((!data.subscriptions || data.subscriptions.length === 0) && !localStorage.getItem('onboarding_skipped')) {
+              router.push('/onboarding');
+            }
+          }
+        } catch (error) {
+          console.error('Error checking onboarding status:', error);
+        }
+      };
+      checkOnboarding();
+    }
+  }, [status, session, router]);
+
   const fetchData = () => {
     setLoading(true);
     toast.promise(
@@ -202,7 +227,7 @@ export default function DashboardPage() {
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-12">
                   <div className="lg:col-span-2">
-                    <QuickWinsSpotlight />
+                    <QuickWinsSpotlight recommendations={data} />
                   </div>
                   <div>
                     <ActivityFeed />
@@ -213,7 +238,7 @@ export default function DashboardPage() {
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-12">
                   <div className="lg:col-span-2">
-                    <BeforeAfterComparison />
+                    <BeforeAfterComparison totalSavings={totalSavings} />
                   </div>
                   <div>
                     <ConnectionHealthMonitor />
@@ -231,7 +256,7 @@ export default function DashboardPage() {
                 />
 
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-12">
-                  <ROICalculator />
+                  <ROICalculator totalSavings={totalSavings} />
                   <div className="space-y-6">
                     <ActivityFeed />
                     <ConnectionHealthMonitor />

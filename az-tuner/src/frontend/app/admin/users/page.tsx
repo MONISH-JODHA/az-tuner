@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Users, Shield, Mail, Calendar, Search } from 'lucide-react';
+import { Users, Shield, Mail, Calendar, Search, Plus, Trash2, X, Activity, Server } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 interface User {
@@ -20,6 +20,32 @@ interface User {
   };
 }
 
+interface DetailedUser extends User {
+  ownedSubscriptions: {
+    id: string;
+    subscriptionName: string;
+    subscriptionId: string;
+    status: string;
+  }[];
+  subscriptionAccess: {
+    role: string;
+    subscription: {
+      id: string;
+      subscriptionName: string;
+      subscriptionId: string;
+      status: string;
+    };
+  }[];
+  auditLogs: {
+    id: string;
+    action: string;
+    resourceType: string;
+    details: string;
+    createdAt: string;
+    success: boolean;
+  }[];
+}
+
 export default function AdminUsersPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
@@ -27,6 +53,16 @@ export default function AdminUsersPage() {
   const [filteredUsers, setFilteredUsers] = useState<User[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+
+  // Add User State
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [newUser, setNewUser] = useState({ name: '', email: '', role: 'user' });
+  const [isCreating, setIsCreating] = useState(false);
+
+  // Details Modal State
+  const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
+  const [selectedUser, setSelectedUser] = useState<DetailedUser | null>(null);
+  const [isLoadingDetails, setIsLoadingDetails] = useState(false);
 
   useEffect(() => {
     if (status === 'unauthenticated') {
@@ -71,6 +107,29 @@ export default function AdminUsersPage() {
     }
   };
 
+  const fetchUserDetails = async (userId: string) => {
+    setIsLoadingDetails(true);
+    setIsDetailsModalOpen(true);
+    try {
+      const response = await fetch(`/api/admin/users/${userId}`);
+      const data = await response.json();
+      
+      if (response.ok) {
+        setSelectedUser(data.user);
+      } else {
+        toast.error(data.details || 'Failed to load user details');
+        setIsDetailsModalOpen(false);
+      }
+    } catch (error) {
+
+      console.error('Error fetching user details:', error);
+      toast.error('Failed to load user details');
+      setIsDetailsModalOpen(false);
+    } finally {
+      setIsLoadingDetails(false);
+    }
+  };
+
   const updateUserRole = async (userId: string, newRole: string) => {
     try {
       const response = await fetch('/api/admin/users', {
@@ -91,6 +150,57 @@ export default function AdminUsersPage() {
     }
   };
 
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsCreating(true);
+
+    try {
+      const response = await fetch('/api/admin/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newUser),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        toast.success('User created successfully');
+        setIsAddModalOpen(false);
+        setNewUser({ name: '', email: '', role: 'user' });
+        fetchUsers();
+      } else {
+        toast.error(data.error || 'Failed to create user');
+      }
+    } catch (error) {
+      console.error('Error creating user:', error);
+      toast.error('Failed to create user');
+    } finally {
+      setIsCreating(false);
+    }
+  };
+
+  const handleDeleteUser = async (userId: string) => {
+    if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/admin/users?id=${userId}`, {
+        method: 'DELETE',
+      });
+
+      if (response.ok) {
+        toast.success('User deleted successfully');
+        fetchUsers();
+      } else {
+        toast.error('Failed to delete user');
+      }
+    } catch (error) {
+      console.error('Error deleting user:', error);
+      toast.error('Failed to delete user');
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -103,9 +213,18 @@ export default function AdminUsersPage() {
     <div className="min-h-screen bg-gray-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">User Management</h1>
-          <p className="text-gray-600 mt-1">Manage user accounts and permissions</p>
+        <div className="mb-8 flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">User Management</h1>
+            <p className="text-gray-600 mt-1">Manage user accounts and permissions</p>
+          </div>
+          <button
+            onClick={() => setIsAddModalOpen(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors font-medium shadow-sm"
+          >
+            <Plus size={20} />
+            Add User
+          </button>
         </div>
 
         {/* Search and Filters */}
@@ -223,9 +342,19 @@ export default function AdminUsersPage() {
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                     {new Date(user.createdAt).toLocaleDateString()}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                    <button className="text-blue-600 hover:text-blue-900">
-                      View Details
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium flex items-center gap-3">
+                    <button 
+                      onClick={() => fetchUserDetails(user.id)}
+                      className="text-blue-600 hover:text-blue-900"
+                    >
+                      Details
+                    </button>
+                    <button 
+                      onClick={() => handleDeleteUser(user.id)}
+                      className="text-red-500 hover:text-red-700"
+                      title="Delete User"
+                    >
+                      <Trash2 size={18} />
                     </button>
                   </td>
                 </tr>
@@ -234,6 +363,194 @@ export default function AdminUsersPage() {
           </table>
         </div>
       </div>
+
+      {/* Add User Modal */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-xl font-bold text-gray-900">Add New User</h3>
+              <button onClick={() => setIsAddModalOpen(false)} className="text-gray-400 hover:text-gray-500">
+                <X size={24} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateUser} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+                <input
+                  type="text"
+                  required
+                  value={newUser.name}
+                  onChange={(e) => setNewUser({...newUser, name: e.target.value})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  placeholder="John Doe"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
+                <input
+                  type="email"
+                  required
+                  value={newUser.email}
+                  onChange={(e) => setNewUser({...newUser, email: e.target.value})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                  placeholder="john@example.com"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Role</label>
+                <select
+                  value={newUser.role}
+                  onChange={(e) => setNewUser({...newUser, role: e.target.value})}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="user">User</option>
+                  <option value="admin">Admin</option>
+                  <option value="viewer">Viewer</option>
+                </select>
+              </div>
+
+              <div className="flex gap-3 mt-6">
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isCreating}
+                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:bg-blue-300"
+                >
+                  {isCreating ? 'Creating...' : 'Create User'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* User Details Modal */}
+      {isDetailsModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-6">
+              <h3 className="text-xl font-bold text-gray-900">User Details</h3>
+              <button 
+                onClick={() => {
+                  setIsDetailsModalOpen(false);
+                  setSelectedUser(null);
+                }} 
+                className="text-gray-400 hover:text-gray-500"
+              >
+                <X size={24} />
+              </button>
+            </div>
+
+            {isLoadingDetails ? (
+              <div className="flex justify-center py-12">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+              </div>
+            ) : selectedUser ? (
+              <div className="space-y-6">
+                {/* Profile Header */}
+                <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
+                  <div className="h-16 w-16 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 text-xl font-bold">
+                    {(selectedUser.name || selectedUser.email).charAt(0).toUpperCase()}
+                  </div>
+                  <div>
+                    <h4 className="text-lg font-bold text-gray-900">{selectedUser.name || 'Unknown'}</h4>
+                    <p className="text-gray-600">{selectedUser.email}</p>
+                    <div className="flex gap-2 mt-2">
+                       <span className={`px-2 py-1 text-xs rounded-full font-medium ${
+                         selectedUser.role === 'admin' ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700'
+                       }`}>
+                         {selectedUser.role.toUpperCase()}
+                       </span>
+                       {selectedUser.emailVerified && (
+                         <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-700 font-medium">
+                           VERIFIED
+                         </span>
+                       )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Subscriptions */}
+                <div>
+                  <h4 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3 flex items-center gap-2">
+                    <Server size={16} /> Subscriptions
+                  </h4>
+                  <div className="bg-white border rounded-lg overflow-hidden">
+                    {selectedUser.ownedSubscriptions.length === 0 && selectedUser.subscriptionAccess.length === 0 ? (
+                      <p className="p-4 text-sm text-gray-500 text-center">No subscriptions found</p>
+                    ) : (
+                      <ul className="divide-y divide-gray-100">
+                        {selectedUser.ownedSubscriptions.map(sub => (
+                          <li key={sub.id} className="p-3 text-sm flex justify-between items-center">
+                            <span className="font-medium text-gray-900">{sub.subscriptionName || sub.subscriptionId}</span>
+                            <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">Owner</span>
+                          </li>
+                        ))}
+                        {selectedUser.subscriptionAccess.map(access => (
+                           <li key={access.subscription.id} className="p-3 text-sm flex justify-between items-center">
+                             <span className="font-medium text-gray-900">{access.subscription.subscriptionName || access.subscription.subscriptionId}</span>
+                             <span className="text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded">{access.role}</span>
+                           </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+
+                {/* Recent Activity */}
+                <div>
+                  <h4 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3 flex items-center gap-2">
+                    <Activity size={16} /> Recent Activity
+                  </h4>
+                  <div className="bg-white border rounded-lg overflow-hidden">
+                    {selectedUser.auditLogs.length === 0 ? (
+                       <p className="p-4 text-sm text-gray-500 text-center">No recent activity</p>
+                    ) : (
+                      <ul className="divide-y divide-gray-100">
+                        {selectedUser.auditLogs.map(log => (
+                          <li key={log.id} className="p-3 text-sm">
+                            <div className="flex justify-between items-start mb-1">
+                              <span className="font-medium text-gray-900">{log.action.replace(/_/g, ' ')}</span>
+                              <span className="text-xs text-gray-400">
+                                {new Date(log.createdAt).toLocaleDateString()}
+                              </span>
+                            </div>
+                            <p className="text-gray-600 text-xs">{log.details}</p>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="text-center text-gray-500">User not found</p>
+            )}
+           
+            <div className="mt-6 flex justify-end">
+              <button
+                onClick={() => {
+                  setIsDetailsModalOpen(false);
+                  setSelectedUser(null);
+                }}
+                className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

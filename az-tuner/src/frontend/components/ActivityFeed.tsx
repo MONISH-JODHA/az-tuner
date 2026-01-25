@@ -104,7 +104,10 @@ export default function ActivityFeed() {
         ))}
       </div>
 
-      <button className="w-full mt-4 py-2 text-sm font-semibold text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors">
+      <button 
+        onClick={() => window.location.href = '/activity'}
+        className="w-full mt-4 py-2 text-sm font-semibold text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-colors"
+      >
         View All Activity
       </button>
     </div>

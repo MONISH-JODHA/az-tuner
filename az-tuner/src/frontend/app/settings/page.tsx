@@ -227,6 +227,25 @@ export default function SettingsPage() {
                         <div className="w-11 h-6 bg-gray-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
                       </label>
                     </div>
+
+                    {/* Run Onboarding Wizard */}
+                    <div className="flex items-center justify-between p-4 border border-blue-200 bg-blue-50 rounded-lg">
+                      <div>
+                        <p className="font-medium text-blue-900">Setup Wizard</p>
+                        <p className="text-sm text-blue-700">
+                          Rerun the onboarding wizard to configure your environment
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => {
+                          localStorage.removeItem('onboarding_skipped');
+                          router.push('/onboarding');
+                        }}
+                        className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold transition-colors"
+                      >
+                        Run Wizard
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

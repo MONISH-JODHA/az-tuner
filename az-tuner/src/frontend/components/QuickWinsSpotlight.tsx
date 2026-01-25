@@ -1,5 +1,7 @@
-import React from 'react';
-import { Zap, ArrowRight, Clock } from 'lucide-react';
+import React, { useState } from 'react';
+import { Zap, ArrowRight, Clock, Check } from 'lucide-react';
+import IaCModal from './IaCModal';
+import toast from 'react-hot-toast';
 
 interface QuickWin {
   title: string;
@@ -8,9 +10,15 @@ interface QuickWin {
   effort: 'easy' | 'moderate' | 'complex';
   savings: number;
   timeToImplement: string;
+  resourceId?: string;
+  action?: string;
+  properties?: any;
 }
 
 export default function QuickWinsSpotlight() {
+  const [selectedWin, setSelectedWin] = useState<QuickWin | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
   const quickWins: QuickWin[] = [
     {
       title: 'Delete Unattached Disks',
@@ -19,6 +27,8 @@ export default function QuickWinsSpotlight() {
       effort: 'easy',
       savings: 45,
       timeToImplement: '5 min',
+      resourceId: '/subscriptions/demo/resourceGroups/rg-data/providers/Microsoft.Compute/disks/unused-disk-01',
+      action: 'delete_disk',
     },
     {
       title: 'Shutdown Dev VMs',
@@ -27,6 +37,9 @@ export default function QuickWinsSpotlight() {
       effort: 'easy',
       savings: 210,
       timeToImplement: '2 min',
+      resourceId: '/subscriptions/demo/resourceGroups/rg-dev/providers/Microsoft.Compute/virtualMachines/dev-vm-01',
+      action: 'resize', // or shutdown if generator supported it, defaulting to resize for demo
+      properties: { targetSku: 'Basic_A0' }
     },
     {
       title: 'Right-size SQL Database',
@@ -35,6 +48,9 @@ export default function QuickWinsSpotlight() {
       effort: 'moderate',
       savings: 85,
       timeToImplement: '15 min',
+      resourceId: '/subscriptions/demo/resourceGroups/rg-sql/providers/Microsoft.Sql/servers/sql-prod',
+      action: 'resize',
+      properties: { targetSku: 'Standard_S2' }
     },
   ];
 
@@ -56,8 +72,32 @@ export default function QuickWinsSpotlight() {
     }
   };
 
+  const handleApplyNow = (win: QuickWin) => {
+    setSelectedWin(win);
+    setIsModalOpen(true);
+  };
+
+  const handleApplyAll = async () => {
+    toast.promise(
+      fetch('/api/notifications/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'batch' }),
+      }).then(async (res) => {
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message);
+        return data;
+      }),
+      {
+        loading: 'Generating batch remediation plan...',
+        success: 'Batch plan sent to email!',
+        error: 'Failed to send email',
+      }
+    );
+  };
+
   return (
-    <div className="card-premium p-8">
+    <div className="card-premium p-8 h-full flex flex-col">
       <div className="flex items-start justify-between mb-6">
         <div>
           <div className="flex items-center gap-2 mb-2">
@@ -76,7 +116,7 @@ export default function QuickWinsSpotlight() {
         </div>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-4 flex-1">
         {quickWins.map((win, idx) => (
           <div
             key={idx}
@@ -108,7 +148,10 @@ export default function QuickWinsSpotlight() {
                   <span>{win.timeToImplement}</span>
                 </div>
               </div>
-              <button className="inline-flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition-all group-hover:translate-x-1">
+              <button 
+                onClick={() => handleApplyNow(win)}
+                className="inline-flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition-all group-hover:translate-x-1"
+              >
                 Apply Now
                 <ArrowRight size={18} />
               </button>
@@ -131,11 +174,20 @@ export default function QuickWinsSpotlight() {
               </p>
             </div>
           </div>
-          <button className="px-6 py-3 bg-yellow-600 hover:bg-yellow-700 text-white font-bold rounded-lg transition-colors">
+          <button 
+            onClick={handleApplyAll}
+            className="px-6 py-3 bg-yellow-600 hover:bg-yellow-700 text-white font-bold rounded-lg transition-colors shadow-sm hover:shadow-md"
+          >
             Apply All
           </button>
         </div>
       </div>
+
+      <IaCModal 
+        isOpen={isModalOpen} 
+        onClose={() => setIsModalOpen(false)} 
+        recommendation={selectedWin} 
+      />
     </div>
   );
 }

@@ -16,6 +16,31 @@ export const authOptions: NextAuthOptions = {
   },
 
   callbacks: {
+    async signIn({ user, account, profile }) {
+      if (!user.email) return false;
+
+      try {
+        const existingUser = await prisma.user.findUnique({
+          where: { email: user.email },
+        });
+
+        if (!existingUser) {
+          await prisma.user.create({
+            data: {
+              email: user.email,
+              name: user.name || '',
+              role: 'user', // Default role
+              emailVerified: true // Google verified
+            }
+          });
+          console.log(`Created new user: ${user.email}`);
+        }
+        return true;
+      } catch (error) {
+        console.error('Error in signIn callback:', error);
+        return false;
+      }
+    },
     async jwt({ token, account, profile }) {
       if (account) {
         token.accessToken = account.access_token;

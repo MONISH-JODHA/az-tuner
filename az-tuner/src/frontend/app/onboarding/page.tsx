@@ -1,79 +1,67 @@
-import React from 'react';
-import Link from 'next/link';
-import { ArrowRight, CheckCircle, Play} from 'lucide-react';
+'use client';
 
-export default function OnboardingPage() {
-  const steps = [
-    {
-      title: 'Welcome to CloudKeeper Tuner',
-      description: 'Reduce your Azure costs by up to 60% with AI-powered recommendations',
-    },
-    {
-      title: 'Connect Your Azure Account',
-      description: 'Securely link your subscription with read-only access',
-    },
-    {
-      title: 'Run Your First Scan',
-      description: 'Discover optimization opportunities across your infrastructure',
-    },
-    {
-      title: 'Review Recommendations',
-      description: 'Get actionable insights to reduce costs and improve performance',
-    },
-  ];
+import React from 'react';
+import { OnboardingProvider, useOnboarding } from '@/components/onboarding/OnboardingContext';
+import OnboardingProgress from '@/components/onboarding/OnboardingProgress';
+import WelcomeStep from '@/components/onboarding/WelcomeStep';
+import ConnectStep from '@/components/onboarding/ConnectStep';
+import TemplatesStep from '@/components/onboarding/TemplatesStep';
+import NotificationsStep from '@/components/onboarding/NotificationsStep';
+import CompletionStep from '@/components/onboarding/CompletionStep';
+
+function OnboardingWizardContent() {
+  const { currentStep } = useOnboarding();
+
+  const renderStep = () => {
+    switch (currentStep) {
+      case 'welcome':
+        return <WelcomeStep />;
+      case 'connect':
+        return <ConnectStep />;
+      case 'templates':
+        return <TemplatesStep />;
+      case 'notifications':
+        return <NotificationsStep />;
+      case 'completion':
+        return <CompletionStep />;
+      default:
+        return <WelcomeStep />;
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center p-8">
-      <div className="max-w-4xl w-full">
-        <div className="text-center mb-12">
-          <div className="inline-flex items-center gap-2 px-4 py-2 bg-blue-100 text-blue-700 rounded-full font-semibold text-sm mb-6">
-            <Play size={16} />
-            Getting Started
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      {/* Header */}
+      <header className="bg-white border-b border-gray-200 px-8 py-4">
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
+          <div className="flex items-center gap-2">
+            <span className="text-xl font-bold text-blue-600">CloudKeeper</span>
+            <span className="px-2 py-0.5 bg-pink-500 text-white text-[10px] font-bold rounded uppercase">
+              Tuner
+            </span>
           </div>
-          <h1 className="text-5xl font-extrabold text-slate-900 mb-4">
-            Welcome to CloudKeeper Tuner
-          </h1>
-          <p className="text-xl text-slate-600 max-w-2xl mx-auto">
-            Let's get you set up in minutes and start saving on your cloud costs
-          </p>
-        </div>
-
-        <div className="card-premium p-8 mb-8">
-          <div className="space-y-6">
-            {steps.map((step, idx) => (
-              <div key={idx} className="flex items-start gap-4">
-                <div className="flex-shrink-0 w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold">
-                  {idx + 1}
-                </div>
-                <div className="flex-1">
-                  <h3 className="text-xl font-bold text-slate-900 mb-1">{step.title}</h3>
-                  <p className="text-slate-600">{step.description}</p>
-                </div>
-                {idx < steps.length - 1 && (
-                  <CheckCircle className="text-slate-300 flex-shrink-0" size={24} />
-                )}
-              </div>
-            ))}
+          <div className="text-sm text-gray-500 font-medium">
+            Setup Wizard
           </div>
         </div>
+      </header>
 
-        <div className="flex items-center justify-center gap-4">
-          <Link
-            href="/dashboard"
-            className="btn-primary text-lg px-8 py-4 inline-flex items-center gap-3"
-          >
-            Start Setup
-            <ArrowRight size={24} />
-          </Link>
-          <button className="px-8 py-4 text-lg font-semibold text-slate-700 bg-white border-2 border-slate-200 rounded-full hover:border-slate-300 transition-colors">
-            Watch Demo
-          </button>
+      {/* Main Content */}
+      <main className="flex-1 flex flex-col max-w-5xl mx-auto w-full px-4 py-8">
+        <OnboardingProgress />
+        
+        <div className="mt-8 flex-1">
+          {renderStep()}
         </div>
-
-        <div className="text-center mt-8 text-sm text-slate-500">
-          <p>✓ No credit card required • ✓ 14-day free trial • ✓ Cancel anytime</p>
-        </div>
-      </div>
+      </main>
     </div>
+  );
+}
+
+export default function OnboardingPage() {
+  return (
+    <OnboardingProvider>
+      <OnboardingWizardContent />
+    </OnboardingProvider>
   );
 }

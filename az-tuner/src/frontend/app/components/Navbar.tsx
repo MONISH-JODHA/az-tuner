@@ -41,6 +41,18 @@ export default function Navbar() {
                 Subscriptions
               </Link>
               <Link
+                href="/finops"
+                className="text-sm font-semibold text-slate-600 hover:text-blue-600 transition-colors"
+              >
+                FinOps
+              </Link>
+              <Link
+                href="/security"
+                className="text-sm font-semibold text-slate-600 hover:text-blue-600 transition-colors"
+              >
+                Security
+              </Link>
+              <Link
                 href="/templates"
                 className="text-sm font-semibold text-slate-600 hover:text-blue-600 transition-colors"
               >
