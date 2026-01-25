@@ -154,14 +154,22 @@ export default function TemplateCard({ template, onApply, isApplying, onEdit, on
         {template.isOwned ? (
             <div className="flex gap-2">
                 <button
-                    onClick={() => onEdit && onEdit(template.id)}
-                    className="flex-1 px-3 py-2 border border-gray-300 rounded-md hover:bg-gray-50 text-gray-700 font-medium flex items-center justify-center gap-2"
+                    onClick={() => onApply(template.id)}
+                    className="flex-1 px-3 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700 font-medium flex items-center justify-center gap-2"
                 >
-                    <Edit size={16} /> Edit
+                    Apply
+                </button>
+                <button
+                    onClick={() => onEdit && onEdit(template.id)}
+                    className="px-3 py-2 border border-blue-200 bg-blue-50 rounded-md hover:bg-blue-100 text-blue-600 font-medium flex items-center justify-center"
+                    title="Edit Template"
+                >
+                    <Edit size={16} />
                 </button>
                 <button
                     onClick={() => onDelete && onDelete(template.id)}
                     className="px-3 py-2 border border-red-200 bg-red-50 rounded-md hover:bg-red-100 text-red-600 font-medium flex items-center justify-center"
+                    title="Delete Template"
                 >
                     <Trash size={16} />
                 </button>

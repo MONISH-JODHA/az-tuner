@@ -3,10 +3,79 @@ import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
-/**
- * GET /api/templates
- * List all available recommendation templates (Public System + Owned by User)
- */
+const DEFAULT_TEMPLATES = [
+  {
+    name: 'Right-size Virtual Machines',
+    description: 'Identify and resize VMs that are underutilized based on CPU and Memory usage.',
+    category: 'cost_optimization',
+    targetScope: 'subscription',
+    estimatedImpact: 'High',
+    tags: 'compute,cost,vm',
+    config: JSON.stringify({ threshold: 20, period: '7d' }),
+    icon: 'server',
+    isPremium: false,
+    usageCount: 124,
+    isSystem: true,
+    isPublic: true
+  },
+  {
+    name: 'Delete Unattached Disks',
+    description: 'Remove managed disks that are not attached to any VM.',
+    category: 'cost_optimization',
+    targetScope: 'subscription',
+    estimatedImpact: 'Medium',
+    tags: 'storage,cost,disk',
+    config: JSON.stringify({ age: '30d' }),
+    icon: 'database',
+    isPremium: false,
+    usageCount: 89,
+    isSystem: true,
+    isPublic: true
+  },
+  {
+    name: 'Enable Storage Soft Delete',
+    description: 'Protect data from accidental deletion by enabling soft delete.',
+    category: 'security_hardening',
+    targetScope: 'resource_group',
+    estimatedImpact: 'Medium',
+    tags: 'storage,security',
+    config: JSON.stringify({ retention: '7d' }),
+    icon: 'shield',
+    isPremium: true,
+    usageCount: 45,
+    isSystem: true,
+    isPublic: true
+  },
+  {
+    name: 'Enforce SSL for App Services',
+    description: 'Ensure that Web Apps require SSL/TLS.',
+    category: 'security_hardening',
+    targetScope: 'current',
+    estimatedImpact: 'High',
+    tags: 'web,security',
+    config: JSON.stringify({ minTls: '1.2' }),
+    icon: 'lock',
+    isPremium: true,
+    usageCount: 67,
+    isSystem: true,
+    isPublic: true
+  },
+  {
+    name: 'Tagging Compliance',
+    description: 'Ensure all resources have required tags (CostCenter, Owner).',
+    category: 'compliance',
+    targetScope: 'subscription',
+    estimatedImpact: 'Low',
+    tags: 'governance,tags',
+    config: JSON.stringify({ required: ['CostCenter', 'Owner'] }),
+    icon: 'tag',
+    isPremium: false,
+    usageCount: 203,
+    isSystem: true,
+    isPublic: true
+  }
+];
+
 export async function GET(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
@@ -19,6 +88,27 @@ export async function GET(req: NextRequest) {
     const category = searchParams.get('category');
     const isPremiumParam = searchParams.get('isPremium');
     const userId = (session.user as any).id;
+
+    // Fix Seed: Ensure defaults exist with correct isSystem/isPublic flags
+    // (This is a dev environment auto-fix)
+    for (const t of DEFAULT_TEMPLATES) {
+        const existing = await (prisma as any).recommendationTemplate.findFirst({
+            where: { name: t.name }
+        });
+        
+        if (existing) {
+             // Use updateMany for safety if multiple exist, but findFirst is fine
+             // Only update if needed (e.g. isSystem is false)
+             if (!existing.isSystem || !existing.isPublic) {
+                 await (prisma as any).recommendationTemplate.update({
+                     where: { id: existing.id },
+                     data: { isSystem: true, isPublic: true }
+                 });
+             }
+        } else {
+             await (prisma as any).recommendationTemplate.create({ data: t });
+        }
+    }
 
     // Build filter conditions
     const where: any = {
@@ -35,87 +125,6 @@ export async function GET(req: NextRequest) {
 
     if (isPremiumParam !== null) {
       where.isPremium = isPremiumParam === 'true';
-    }
-
-    // Check if templates exist, if not seed them
-    const count = await (prisma as any).recommendationTemplate.count();
-    if (count === 0) {
-      const defaults = [
-        {
-          name: 'Right-size Virtual Machines',
-          description: 'Identify and resize VMs that are underutilized based on CPU and Memory usage.',
-          category: 'cost_optimization',
-          targetScope: 'subscription',
-          estimatedImpact: 'High',
-          tags: 'compute,cost,vm',
-          config: JSON.stringify({ threshold: 20, period: '7d' }),
-          icon: 'server',
-          isPremium: false,
-          usageCount: 124,
-          isSystem: true,
-          isPublic: true
-        },
-        {
-          name: 'Delete Unattached Disks',
-          description: 'Remove managed disks that are not attached to any VM.',
-          category: 'cost_optimization',
-          targetScope: 'subscription',
-          estimatedImpact: 'Medium',
-          tags: 'storage,cost,disk',
-          config: JSON.stringify({ age: '30d' }),
-          icon: 'database',
-          isPremium: false,
-          usageCount: 89,
-          isSystem: true,
-          isPublic: true
-        },
-        {
-          name: 'Enable Storage Soft Delete',
-          description: 'Protect data from accidental deletion by enabling soft delete.',
-          category: 'security_hardening',
-          targetScope: 'resource_group',
-          estimatedImpact: 'Medium',
-          tags: 'storage,security',
-          config: JSON.stringify({ retention: '7d' }),
-          icon: 'shield',
-          isPremium: true,
-          usageCount: 45,
-          isSystem: true,
-          isPublic: true
-        },
-        {
-          name: 'Enforce SSL for App Services',
-          description: 'Ensure that Web Apps require SSL/TLS.',
-          category: 'security_hardening',
-          targetScope: 'current',
-          estimatedImpact: 'High',
-          tags: 'web,security',
-          config: JSON.stringify({ minTls: '1.2' }),
-          icon: 'lock',
-          isPremium: true,
-          usageCount: 67,
-          isSystem: true,
-          isPublic: true
-        },
-        {
-          name: 'Tagging Compliance',
-          description: 'Ensure all resources have required tags (CostCenter, Owner).',
-          category: 'compliance',
-          targetScope: 'subscription',
-          estimatedImpact: 'Low',
-          tags: 'governance,tags',
-          config: JSON.stringify({ required: ['CostCenter', 'Owner'] }),
-          icon: 'tag',
-          isPremium: false,
-          usageCount: 203,
-          isSystem: true,
-          isPublic: true
-        }
-      ];
-
-      for (const t of defaults) {
-        await (prisma as any).recommendationTemplate.create({ data: t });
-      }
     }
 
     // Fetch templates

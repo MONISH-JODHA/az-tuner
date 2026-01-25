@@ -101,13 +101,12 @@ export default function TemplatesPage() {
   // Filter Logic
   const filteredTemplates = templates.filter((template) => {
     // Tab Filter
+    // Tab Filter
     if (activeTab === 'marketplace') {
-        if (!template.isPublic && !template.isOwned && !(template as any).isSystem) return false;
-        // Show public templates (including my own public ones? yes)
-        // Or show only non-owned? User said "Marketplace and owned by me". 
-        // Marketplace usually means "All Public Templates".
-        // My Templates means "Created by me".
+        // Show public templates (System or User Public)
+        if (!template.isPublic && !(template as any).isSystem) return false;
     } else {
+        // Mine: Show only Owned
         if (!template.isOwned) return false;
     }
 
@@ -300,17 +299,46 @@ export default function TemplatesPage() {
       {showApplyModal && templateToApply && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
-            <h3 className="text-lg font-semibold mb-4">Apply {templateToApply.name}</h3>
-            <select
-                value={selectedSubscription}
-                onChange={(e) => setSelectedSubscription(e.target.value)}
-                className="w-full mb-4 px-3 py-2 border border-gray-300 rounded-lg"
-            >
-                {subscriptions.map(sub => <option key={sub.id} value={sub.id}>{sub.subscriptionName}</option>)}
-            </select>
+            <h3 className="text-lg font-semibold mb-2">Apply {templateToApply.name}</h3>
+            <p className="text-sm text-gray-500 mb-4">Select the subscription where you want to apply this template.</p>
+            
+            {subscriptions.length === 0 ? (
+                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 mb-6 text-sm text-yellow-800">
+                    No subscriptions found. You need to connect an Azure subscription before applying templates.
+                </div>
+            ) : (
+                <select
+                    value={selectedSubscription}
+                    onChange={(e) => setSelectedSubscription(e.target.value)}
+                    className="w-full mb-6 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500"
+                >
+                    {subscriptions.map(sub => (
+                        <option key={sub.id} value={sub.id}>
+                            {sub.subscriptionName || sub.subscriptionId}
+                        </option>
+                    ))}
+                </select>
+            )}
+
             <div className="flex gap-3">
-              <button onClick={() => setShowApplyModal(false)} className="flex-1 px-4 py-2 border rounded-lg">Cancel</button>
-              <button onClick={handleApplyConfirm} className="flex-1 px-4 py-2 bg-purple-600 text-white rounded-lg">Apply</button>
+              <button 
+                onClick={() => setShowApplyModal(false)} 
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-gray-700 font-medium"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={handleApplyConfirm}
+                disabled={subscriptions.length === 0}
+                className={`flex-1 px-4 py-2 rounded-lg font-medium text-white transition-colors
+                    ${subscriptions.length === 0 
+                        ? 'bg-purple-300 cursor-not-allowed' 
+                        : 'bg-purple-600 hover:bg-purple-700 shadow-sm'
+                    }
+                `}
+              >
+                {applyingTemplateId === templateToApply.id ? 'Applying...' : 'Apply Template'}
+              </button>
             </div>
           </div>
         </div>
