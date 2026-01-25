@@ -64,7 +64,7 @@ export default function Navbar() {
               >
                 Organizations
               </Link>
-              {session.user.role === "admin" && (
+              {(session.user.role === "admin" || session.user.role === "ADMIN") && (
                 <Link
                   href="/admin"
                   className="text-sm font-semibold text-slate-600 hover:text-blue-600 transition-colors"
@@ -79,7 +79,7 @@ export default function Navbar() {
                   <span className="text-sm font-semibold text-slate-700">
                     {session.user.name || session.user.email}
                   </span>
-                  {session.user.role === "admin" && (
+                  {(session.user.role === "admin" || session.user.role === "ADMIN") && (
                     <span className="px-2 py-0.5 bg-purple-100 text-purple-700 text-xs font-bold rounded">
                       ADMIN
                     </span>
