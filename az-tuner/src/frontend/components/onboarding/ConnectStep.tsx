@@ -1,15 +1,22 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useOnboarding } from './OnboardingContext';
 import { useSession } from 'next-auth/react';
 import { toast } from 'react-hot-toast';
-import { AlertCircle, HelpCircle, Server } from 'lucide-react';
+import { Server, CheckCircle, Smartphone } from 'lucide-react';
+import ConnectAzureButton from '@/components/ConnectAzureButton';
+import { useSearchParams, useRouter } from 'next/navigation';
 
 export default function ConnectStep() {
   const { completeStep } = useOnboarding();
-  const { data: session } = useSession();
+  const searchParams = useSearchParams();
+  const router = useRouter();
   
+  const connected = searchParams.get('connected');
+  const error = searchParams.get('error');
+
+  const [showManual, setShowManual] = useState(false);
   const [formData, setFormData] = useState({
     subscriptionId: '',
     tenantId: '',
@@ -17,179 +24,136 @@ export default function ConnectStep() {
     clientSecret: '',
     subscriptionName: '',
   });
-  const [loading, setLoading] = useState(false);
+
+  // Handle callback return
+  useEffect(() => {
+    if (connected === 'true') {
+        toast.success('Azure Subscription successfully connected!');
+        // Small delay to let user see success
+        setTimeout(() => {
+            completeStep('connect');
+            // Cleanup URL
+            router.replace('/onboarding');
+        }, 1500);
+    }
+    if (error === 'oauth_failed') {
+        toast.error('Failed to connect with Azure. Please try again.');
+    }
+  }, [connected, error, completeStep, router]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-
+    toast.loading('Connecting...');
     try {
-      const response = await fetch('/api/subscriptions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(formData),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to connect subscription');
-      }
-
-      toast.success('Subscription connected successfully!');
-      completeStep('connect');
-    } catch (error: any) {
-      console.error('Connection error:', error);
-      toast.error(error.message || 'Failed to connect. Please check credentials.');
-    } finally {
-      setLoading(false);
+        const response = await fetch('/api/subscriptions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formData)
+        });
+        const data = await response.json();
+        if(!response.ok) throw new Error(data.error || 'Failed');
+        toast.dismiss();
+        toast.success('Connected successfully!');
+        completeStep('connect');
+    } catch(e: any) {
+        toast.dismiss();
+        toast.error(e.message);
     }
   };
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <div className="text-center mb-8">
-        <div className="inline-flex items-center justify-center p-3 bg-blue-100 rounded-full mb-4">
-          <Server size={32} className="text-blue-600" />
+    <div className="max-w-2xl mx-auto text-center">
+      <div className="mb-8">
+        <div className="inline-flex items-center justify-center p-4 bg-blue-100 rounded-full mb-6">
+          <Server size={40} className="text-blue-600" />
         </div>
-        <h2 className="text-2xl font-bold text-gray-900 mb-2">Connect Azure Subscription</h2>
-        <p className="text-gray-600">
-          We need a Service Principal to scan your resources. 
-          <br />Don't worry, we only need <strong>Reader</strong> access.
+        <h2 className="text-3xl font-bold text-gray-900 mb-3">Connect Azure Subscription</h2>
+        <p className="text-gray-600 text-lg max-w-lg mx-auto">
+          Connect your Azure account to automatically scan for cost savings and security improvements.
         </p>
       </div>
 
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-        {/* Helper Banner */}
-        <div className="bg-blue-50 p-4 border-b border-blue-100 flex gap-3">
-          <AlertCircle className="text-blue-600 flex-shrink-0" size={20} />
-          <div className="text-sm text-blue-800">
-            <p className="font-medium mb-1">Create a Service Principal</p>
-            <p>Run the following command in Azure Cloud Shell to generate credentials:</p>
-            <code className="block mt-2 bg-blue-100 p-2 rounded text-blue-900 font-mono text-xs overflow-x-auto">
-              az ad sp create-for-rbac --name "CloudKeeperTuner" --role Reader --scopes /subscriptions/YOUR_SUB_ID
-            </code>
-          </div>
-        </div>
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-8 max-w-lg mx-auto">
+         <div className="space-y-6">
+             <div className="flex flex-col items-center gap-4">
+                 <ConnectAzureButton />
+                 <p className="text-sm text-gray-500">
+                     Securely connects via Microsoft OAuth. <br/>We only request <strong>Reader</strong> access.
+                 </p>
+             </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Subscription Name
-            </label>
-            <input
-              type="text"
-              name="subscriptionName"
-              required
-              placeholder="e.g. Production Environment"
-              value={formData.subscriptionName}
-              onChange={handleInputChange}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
-            />
-          </div>
+             <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                    <div className="w-full border-t border-gray-200"></div>
+                </div>
+                <div className="relative flex justify-center text-sm">
+                    <span className="px-2 bg-white text-gray-500">Or connect manually</span>
+                </div>
+             </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Subscription ID
-              </label>
-              <input
-                type="text"
-                name="subscriptionId"
-                required
-                placeholder="00000000-0000-..."
-                value={formData.subscriptionId}
-                onChange={handleInputChange}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all font-mono text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Tenant ID
-              </label>
-              <input
-                type="text"
-                name="tenantId"
-                required
-                placeholder="00000000-0000-..."
-                value={formData.tenantId}
-                onChange={handleInputChange}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all font-mono text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Client (App) ID
-              </label>
-              <input
-                type="text"
-                name="clientId"
-                required
-                placeholder="00000000-0000-..."
-                value={formData.clientId}
-                onChange={handleInputChange}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all font-mono text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Client Secret
-              </label>
-              <input
-                type="password"
-                name="clientSecret"
-                required
-                placeholder="••••••••••••••••"
-                value={formData.clientSecret}
-                onChange={handleInputChange}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all font-mono text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="pt-4 flex gap-3">
-            <button
-              type="button"
-              className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg font-medium hover:bg-gray-50 transition-colors"
-              onClick={() => completeStep('connect')} 
-            >
-              Skip for now
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className={`
-                flex-1 px-6 py-2 rounded-lg font-medium text-white transition-all shadow-md
-                ${loading 
-                  ? 'bg-purple-400 cursor-wait' 
-                  : 'bg-purple-600 hover:bg-purple-700 hover:shadow-lg'
-                }
-              `}
-            >
-              {loading ? 'Verifying & Connecting...' : 'Connect Subscription'}
-            </button>
-          </div>
-        </form>
+             {!showManual ? (
+                 <button
+                    className="text-purple-600 font-medium hover:text-purple-700 text-sm"
+                    onClick={() => setShowManual(true)}
+                 >
+                     Enter Credentials Manually
+                 </button>
+             ) : (
+                 <form onSubmit={handleSubmit} className="text-left space-y-4 pt-2 animate-in fade-in slide-in-from-top-2">
+                    <div>
+                        <label className="block text-xs font-semibold text-gray-600 mb-1">Subscription Name</label>
+                        <input name="subscriptionName" value={formData.subscriptionName} onChange={handleInputChange} required className="w-full px-3 py-2 border rounded-md text-sm" placeholder="e.g. My Production Sub"/>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                             <label className="block text-xs font-semibold text-gray-600 mb-1">Subscription ID</label>
+                             <input name="subscriptionId" value={formData.subscriptionId} onChange={handleInputChange} required className="w-full px-3 py-2 border rounded-md text-sm font-mono"/>
+                        </div>
+                        <div>
+                             <label className="block text-xs font-semibold text-gray-600 mb-1">Tenant ID</label>
+                             <input name="tenantId" value={formData.tenantId} onChange={handleInputChange} required className="w-full px-3 py-2 border rounded-md text-sm font-mono"/>
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <div>
+                             <label className="block text-xs font-semibold text-gray-600 mb-1">Client ID</label>
+                             <input name="clientId" value={formData.clientId} onChange={handleInputChange} required className="w-full px-3 py-2 border rounded-md text-sm font-mono"/>
+                        </div>
+                        <div>
+                             <label className="block text-xs font-semibold text-gray-600 mb-1">Client Secret</label>
+                             <input name="clientSecret" value={formData.clientSecret} onChange={handleInputChange} required type="password" className="w-full px-3 py-2 border rounded-md text-sm font-mono"/>
+                        </div>
+                    </div>
+                    <div className="flex gap-2 pt-2">
+                        <button type="button" onClick={() => setShowManual(false)} className="px-3 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded">Cancel</button>
+                        <button type="submit" className="flex-1 px-3 py-2 text-sm bg-purple-600 text-white rounded hover:bg-purple-700">Connect</button>
+                    </div>
+                 </form>
+             )}
+         </div>
       </div>
       
-      <div className="mt-8 text-center">
-        <p className="text-sm text-gray-500">
-          Need help? <a href="#" className="text-purple-600 hover:underline">Read the setup guide</a>
-        </p>
+      <div className="mt-8 flex justify-center gap-2 text-sm text-gray-500">
+          <CheckCircle size={16} className="text-green-500" /> No agents to install
+          <span className="mx-2">•</span>
+          <CheckCircle size={16} className="text-green-500" /> Read-only access
+          <span className="mx-2">•</span>
+          <CheckCircle size={16} className="text-green-500" /> SOC2 Compliant
       </div>
+      
+       <div className="mt-8">
+            <button
+              onClick={() => completeStep('connect')}
+              className="text-gray-400 hover:text-gray-600 text-sm underline"
+            >
+              Skip for now (Demo Mode)
+            </button>
+       </div>
     </div>
   );
 }
